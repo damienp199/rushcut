@@ -2,6 +2,7 @@ import { resolve } from "node:path";
 import { autoEdit } from "./engine/autoedit";
 import { enhance } from "./engine/enhance";
 import { alignWords } from "./engine/align";
+import { recoverGaps } from "./engine/recover";
 import { modelPath, vadModelPath } from "./engine/config";
 import { prepare } from "./engine/prepare";
 import { render } from "./engine/render";
@@ -22,6 +23,14 @@ if (command === "prepare") {
   console.log("• Montage par Claude + amélioration image et son");
   const [r] = await Promise.all([autoEdit(p), enhance(p, process.cwd())]);
   console.log(`  ${r.breaks} coupures de sous-titres, ${r.cuts} mots coupés, ${r.keptPauses} pauses gardées, accroche : « ${r.hook} »\n  ${r.notes}`);
+} else if (command === "recover") {
+  // Récupère la parole non transcrite d'un projet existant (les décisions de montage sont gardées).
+  const p = loadProject(source);
+  const before = p.words.length;
+  p.words = await recoverGaps(p.words, p.silences, join(projectDir(source), "audio.wav"), projectDir(source), modelPath(process.cwd()));
+  saveProject(p);
+  const added = p.words.filter((w) => w.recovered);
+  console.log(`${p.words.length - before} éléments ajoutés : ${added.map((w) => w.text.trim() || "≈").join(" | ")}`);
 } else if (command === "align") {
   // Aligne précisément les mots d'un projet existant (sans perdre les décisions de montage).
   const p = loadProject(source);

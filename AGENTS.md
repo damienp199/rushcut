@@ -27,6 +27,7 @@ App Electron de montage vidéo simple : vidéo brute → coupes, sous-titres ani
 
 - Temps des mots : ceux de Whisper (même DTW, qui exige `-nfa`) sont à ±0,1 s, insuffisant pour couper un mot. L'alignement forcé est indispensable ; ne pas le remplacer par un recalage sur les creux d'énergie (dans la parole continue, le creux tombe souvent dans un mot).
 - Un mot coupé emporte la moitié de l'espace avec ses voisins (`removedIntervals`).
+- Whisper « nettoie » : il saute faux départs, répétitions et bredouillements. `engine/recover.ts` retranscrit chaque trou (temps entre deux mots qui n'est pas un blanc) et insère `recovered: true`, mais seulement les mots confirmés par une contre-écoute en contexte (trou + 2 mots de chaque côté). Sinon : débord du mot voisin (l'alignement l'avait placé trop serré → doublon), respiration ou texte inventé (« Sous-titrage Société Radio-Canada ») ; rien n'est ajouté, car couper ça en pleine phrase donne une coupe brutale.
 - pnpm 11 : les dépendances à script d'installation doivent être listées dans `pnpm-workspace.yaml` (`allowBuilds`). Le binaire `esbuild` en shim pnpm ne s'exécute pas : passer par `scripts/build-main.mjs`.
 - Une app lancée depuis le Dock n'a pas le PATH du terminal : `engine/run.ts` ajoute Homebrew et `~/.local/bin`.
 - Politique de sécurité de la page (`renderer/index.html`) : Remotion a besoin de `data:` en `media-src`.

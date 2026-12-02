@@ -17,6 +17,8 @@ function prompt(p: Project, transcript: string): string {
   const target = p.settings.targetDuration > 0 ? p.settings.targetDuration : 0;
   return `Tu es monteur vidéo pour des ${p.profile === "short" ? "shorts Instagram verticaux" : "vidéos YouTube"} en français.
 Voici la transcription mot à mot d'une vidéo brute. Chaque mot est précédé de son numéro ; [pause P… Xs] indique un blanc ; [t=…s] donne le temps.
+Les mots marqués « ~ » sont de la parole que la transcription avait sautée, confirmée à la réécoute : presque toujours des faux départs, des débuts de phrase recommencés ou des répétitions. Coupe ceux qui recommencent une phrase (type faux-départ) ; garde ceux qui portent du sens.
+Les éléments « ≈(durée) » sont des passages longs inintelligibles, probablement des bredouillements : coupe-les (type tic) s'ils sont entre deux phrases ou autour d'un faux départ, garde-les au milieu d'une phrase.
 Après coupe des blancs, la vidéo dure ${Math.round(now)} s.
 
 ${transcript}
@@ -53,7 +55,8 @@ export async function autoEdit(p: Project): Promise<AutoEditResult> {
       parts.push(`[t=${Math.round(w.start)}s]`);
       nextMark = w.start + 10;
     }
-    parts.push(`${i}:${w.text.trim()}`);
+    // Passages récupérés (Whisper les avait sautés) : « ~mot », ou « ≈(durée) » si inintelligibles.
+    parts.push(w.recovered ? (w.text.trim() ? `${i}:~${w.text.trim()}` : `${i}:≈(${(w.end - w.start).toFixed(1)}s)`) : `${i}:${w.text.trim()}`);
   });
 
   const { stdout } = await run("claude", ["-p", prompt(p, parts.join(" ")), "--output-format", "json"], undefined, projectDir(p.source));

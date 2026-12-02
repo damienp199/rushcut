@@ -66,7 +66,7 @@ export function Transcript({ project, time, update, seek }: Props) {
   return (
     <div ref={container} className="min-h-0 flex-1 overflow-y-auto px-8 pb-8">
       <p className="mb-4 text-xs text-neutral-500">
-        <span className="text-red-400/80 line-through">forme</span> / <span className="text-amber-400/80 line-through">fond</span> : coupé par Claude (raison au survol) · Clic : aller au mot · Maj+clic : sélectionner · Suppr : couper/remettre · Double-clic : corriger · ⌥+clic : couper le
+        <span className="text-red-400/80 line-through">forme</span> / <span className="text-amber-400/80 line-through">fond</span> : coupé par Claude (raison au survol) · <span className="italic text-violet-300">violet</span> / ≈ : parole que la transcription avait sautée (faux départ, bredouillement) · Clic : aller au mot · Maj+clic : sélectionner · Suppr : couper/remettre · Double-clic : corriger · ⌥+clic : couper le
         sous-titre après ce mot (|) · Clic sur ⏸ : garder/couper le blanc · ⌘Z : annuler
       </p>
       <div className="select-none text-[17px] leading-9">
@@ -138,7 +138,13 @@ export function Transcript({ project, time, update, seek }: Props) {
                   w.cut ? (cutFamily(w.cutType) === "fond" ? "text-amber-400/70 line-through" : "text-red-400/60 line-through") : ""
                 } ${inSel(i) ? "bg-sky-700/60" : ""} ${i === activeWord ? "bg-yellow-300 text-black" : "hover:bg-neutral-800"}`}
               >
-                {w.text.trim()}
+                {w.recovered && !w.text.trim() ? (
+                  <span className="rounded bg-violet-900/60 px-1.5 text-xs text-violet-200">≈ {(w.end - w.start).toFixed(1)}s</span>
+                ) : w.recovered ? (
+                  <span className="italic text-violet-300 underline decoration-dotted">{w.text.trim()}</span>
+                ) : (
+                  w.text.trim()
+                )}
               </span>
               {w.breakAfter && !w.cut && <span className="mx-0.5 text-neutral-600">|</span>}{" "}
             </Fragment>

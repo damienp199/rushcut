@@ -13,6 +13,11 @@ export const Word = z.object({
   emphasis: z.boolean().default(false),
   /** Coupe décidée par Claude : type (voir CUT_TYPES) et raison lisible. Absent = coupe manuelle ou aucune. */
   cutType: z.string().optional(),
+  /**
+   * Passage récupéré dans un trou de la transcription (Whisper saute faux départs et bredouillements).
+   * text vide = parole inintelligible (bredouillement, souffle), affichée « ≈ » et jamais sous-titrée.
+   */
+  recovered: z.boolean().default(false),
   cutReason: z.string().optional(),
 });
 export type Word = z.infer<typeof Word>;
@@ -37,10 +42,10 @@ export type Look = z.infer<typeof Look>;
 
 export const Settings = z.object({
   /**
-   * Marge supplémentaire de chaque côté d'un blanc coupé (s). 0 par défaut : les bords des blancs
-   * sont déjà recalés sur le point le plus calme à la préparation (voir core/cuts.ts).
+   * Respiration gardée de chaque côté d'un blanc coupé (s). Couper les blancs jusqu'à zéro hache la parole ;
+   * 0,06 s de chaque côté (0,12 s d'air) garde un rythme naturel. Les bords sont déjà sur le point le plus calme.
    */
-  padding: z.number().default(0),
+  padding: z.number().default(0.06),
   /** Zoom alterné à chaque coupe (masque les jump cuts). */
   zoom: z.boolean().default(true),
   zoomScale: z.number().default(1.12),

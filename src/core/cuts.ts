@@ -9,6 +9,8 @@ export interface Envelope {
 
 /** Plus petit blanc considéré comme coupable (s). */
 export const MIN_SILENCE = 0.3;
+/** Blanc coupé par défaut à partir de cette durée (s) ; en dessous, c'est une pause naturelle de la phrase. */
+export const MIN_CUT_SILENCE = 0.4;
 /** Fenêtre (après la fin de la parole / avant sa reprise) où l'on cherche le point le plus calme (s). */
 const SNAP_FROM = 0.02;
 const SNAP_TO = 0.12;
@@ -84,4 +86,32 @@ export function refineWordBoundaries(words: { start: number; end: number }[], si
     // Pas de blanc : on garde l'estimation de l'aligneur. Un creux d'énergie n'est pas fiable ici :
     // dans une parole continue, le point le plus calme tombe souvent DANS un mot (le « t » de « juste|ment »).
   }
+}
+
+/** Plus petit trou de parole non transcrite pris en compte (s). */
+export const MIN_GAP = 0.3;
+
+/**
+ * Trous de la transcription : temps entre deux mots qui n'est pas un blanc (Silero) = parole que Whisper
+ * a sautée (faux départ, répétition, bredouillement). Renvoie la partie non couverte par les blancs.
+ */
+export function untranscribedGaps(words: { start: number; end: number }[], silences: Interval[]): Interval[] {
+  const gaps: Interval[] = [];
+  for (let i = 0; i + 1 < words.length; i++) {
+    let start = words[i]!.end;
+    let end = words[i + 1]!.start;
+    if (end - start < MIN_GAP) continue;
+    // Retire les blancs aux bords du trou ; un blanc au milieu le coupe en deux (on garde la plus longue partie).
+    const pieces: Interval[] = [];
+    let cursor = start;
+    for (const s of silences) {
+      if (s.end <= start || s.start >= end) continue;
+      if (s.start > cursor) pieces.push({ start: cursor, end: s.start });
+      cursor = Math.max(cursor, s.end);
+    }
+    if (cursor < end) pieces.push({ start: cursor, end });
+    for (const p of pieces) if (p.end - p.start >= MIN_GAP) gaps.push(p);
+    start = end;
+  }
+  return gaps;
 }

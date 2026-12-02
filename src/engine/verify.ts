@@ -22,7 +22,8 @@ export async function verify(p: Project, output: string, model: string): Promise
 
   const segs = segments(p);
   const expected = p.words
-    .filter((w) => !w.cut && w.text.trim())
+    // Les passages récupérés sont justement ceux que Whisper saute : on ne les attend pas.
+    .filter((w) => !w.cut && !w.recovered && w.text.trim())
     .map((w) => ({ text: w.text, at: toOutput(segs, w.start), sourceAt: w.start }));
   // Contre-vérification : Whisper saute parfois un mot sur une longue vidéo. Chaque alerte est réécoutée
   // sur 4 s autour de l'instant ; elle n'est gardée que si les mots manquent encore.

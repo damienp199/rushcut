@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { envelope, quietest, refineWordBoundaries, silencesFromSpeech } from "./cuts";
+import { envelope, quietest, refineWordBoundaries, silencesFromSpeech, untranscribedGaps } from "./cuts";
 
 /** Enveloppe de test : -20 dB partout, sauf des creux donnés (s → dB). */
 const env = (seconds: number, dips: Record<number, number> = {}) => {
@@ -55,5 +55,21 @@ describe("frontières de mots", () => {
     refineWordBoundaries(words, [{ start: 1.05, end: 1.5 }]);
     expect(words[0]!.end).toBe(1.05);
     expect(words[1]!.start).toBe(1.5);
+  });
+});
+
+describe("trous de transcription", () => {
+  it("trouve la parole non transcrite entre deux mots, hors blancs", () => {
+    const words = [
+      { start: 0, end: 1 },
+      { start: 2, end: 3 },
+      { start: 3.1, end: 4 },
+      { start: 5, end: 6 },
+    ];
+    // 1→2 : trou de parole ; 3→3.1 trop court ; 4→5 : blanc 4→4.5 puis 0,5 s de parole
+    expect(untranscribedGaps(words, [{ start: 4, end: 4.5 }])).toEqual([
+      { start: 1, end: 2 },
+      { start: 4.5, end: 5 },
+    ]);
   });
 });
