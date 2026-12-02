@@ -20,6 +20,11 @@ export type MainProps = {
   project: Project;
   /** URL http de la vidéo brute (servie en local). */
   src: string;
+  /**
+   * URL du montage continu (engine/montage.ts) s'il est à jour : lu d'un trait, sans bascule entre
+   * lecteurs à chaque coupe. Sinon, repli sur un lecteur par plan (aperçu en attendant l'assemblage).
+   */
+  montage?: string;
 };
 
 export function durationInFrames(p: Project): number {
@@ -27,18 +32,22 @@ export function durationInFrames(p: Project): number {
 }
 
 /** La vidéo montée : segments conservés bout à bout, zooms, sous-titres animés, accroche. */
-export function Main({ project, src }: MainProps) {
+export function Main({ project, src, montage }: MainProps) {
   const segs = useMemo(() => segments(project), [project]);
   const caps = useMemo(() => timedCaptions(project, segs), [project, segs]);
 
   return (
     <AbsoluteFill style={{ backgroundColor: "black" }}>
-      {frameSegments(segs, FPS).map(({ seg, from, to, srcFrom }) => (
+      {montage ? (
+        <Continuous src={montage} segs={segs} zoomScale={project.settings.zoomScale} />
+      ) : (
+        frameSegments(segs, FPS).map(({ seg, from, to, srcFrom }) => (
         // Préchargement 2 s avant : le plan suivant est déjà calé quand la coupe arrive (aperçu sans accroc).
         <Sequence key={seg.index} from={from} durationInFrames={to - from} premountFor={FPS * 2}>
           <Shot seg={seg} srcFrom={srcFrom} frames={to - from} src={src} zoomScale={project.settings.zoomScale} />
         </Sequence>
-      ))}
+      ))
+      )}
       {project.settings.captions && <Captions caps={caps} />}
       {project.hook.trim() && (
         <Sequence durationInFrames={Math.round(project.hookDuration * FPS)}>
@@ -49,25 +58,39 @@ export function Main({ project, src }: MainProps) {
   );
 }
 
-function Shot(props: { seg: Segment; srcFrom: number; frames: number; src: string; zoomScale: number }) {
-  const { seg, srcFrom, frames, src, zoomScale } = props;
-  // Dans une Sequence, useVideoConfig() donne la durée de la composition entière : on passe celle du plan.
-  const frame = useCurrentFrame();
-  // Zoom lent continu sur tout le cadrage (pas de saut à chaque coupe).
-  const t = seg.outStart + frame / FPS;
+/** Cadrage d'un plan à l'instant t (temps de sortie) : punch-in éventuel + zoom lent continu sur le cadrage. */
+function shotScale(seg: Segment, t: number, zoomScale: number): number {
   const drift = interpolate(t, [seg.runStart, Math.max(seg.runStart + 0.1, seg.runEnd)], [1, captionStyle.drift], {
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",
   });
-  const scale = (seg.zoomed ? zoomScale : 1) * drift;
+  return (seg.zoomed ? zoomScale : 1) * drift;
+}
+
+/** Montage continu : une seule vidéo, le cadrage change à chaque plan. */
+function Continuous({ src, segs, zoomScale }: { src: string; segs: Segment[]; zoomScale: number }) {
+  const frame = useCurrentFrame();
+  const t = frame / FPS;
+  const seg = segs.find((s) => t < s.outStart + (s.end - s.start)) ?? segs[segs.length - 1];
+  const scale = seg ? shotScale(seg, t, zoomScale) : 1;
+  return (
+    <AbsoluteFill style={{ overflow: "hidden" }}>
+      <OffthreadVideo src={src} style={{ width: "100%", height: "100%", objectFit: "cover", transform: `scale(${scale})` }} />
+    </AbsoluteFill>
+  );
+}
+
+function Shot(props: { seg: Segment; srcFrom: number; frames: number; src: string; zoomScale: number }) {
+  const { seg, srcFrom, frames, src, zoomScale } = props;
+  // Dans une Sequence, useVideoConfig() donne la durée de la composition entière : on passe celle du plan.
+  const frame = useCurrentFrame();
+  const scale = shotScale(seg, seg.outStart + frame / FPS, zoomScale);
   return (
     <AbsoluteFill style={{ overflow: "hidden" }}>
       <OffthreadVideo
         src={src}
         startFrom={srcFrom}
         endAt={srcFrom + frames}
-        // Micro-fondu de 2 images aux coupes (aperçu ; au rendu, le son est monté par ffmpeg avec fondu enchaîné).
-        volume={(f) => Math.min(1, (f + 1) / 3, (frames - f) / 3)}
         style={{ width: "100%", height: "100%", objectFit: "cover", transform: `scale(${scale})` }}
       />
     </AbsoluteFill>

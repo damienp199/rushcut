@@ -16,12 +16,14 @@ interface Props {
   segs: Segment[];
   /** URL http de la vidéo brute. */
   src: string;
+  /** URL du montage continu à jour, sinon undefined (repli : un lecteur par plan). */
+  montage?: string;
   /** Temps source courant. */
   onTime(t: number): void;
 }
 
 /** Aperçu = la composition Remotion elle-même : identique au rendu final. */
-export const Preview = forwardRef<PreviewHandle, Props>(function Preview({ project, segs, src, onTime }, ref) {
+export const Preview = forwardRef<PreviewHandle, Props>(function Preview({ project, segs, src, montage, onTime }, ref) {
   const player = useRef<PlayerRef>(null);
   const segsRef = useRef(segs);
   segsRef.current = segs;
@@ -48,7 +50,7 @@ export const Preview = forwardRef<PreviewHandle, Props>(function Preview({ proje
   }, [onTime]);
 
   const { width, height } = outputSize(project);
-  const inputProps = useMemo(() => ({ project, src }), [project, src]);
+  const inputProps = useMemo(() => ({ project, src, montage }), [project, src, montage]);
   const total = durationInFrames(project);
 
   return (

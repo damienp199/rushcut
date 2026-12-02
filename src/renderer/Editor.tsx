@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isEnhanced, LOOKS, playbackSource, type Look, type Project } from "../core/project";
 import type { Issue } from "../core/verify";
 import { cutSummary } from "../core/editing";
-import { hasSemanticBreaks, outputDuration, segments, toOutput } from "../core/timeline";
+import { FPS } from "../core/style";
+import { hasSemanticBreaks, montageKey, outputDuration, segments, toOutput } from "../core/timeline";
 import { Chat } from "./Chat";
 import { Preview, type PreviewHandle } from "./Preview";
 import { Transcript } from "./Transcript";
@@ -21,6 +22,27 @@ export function Editor({ initial, onRendered }: { initial: Project; onRendered: 
   const segs = useMemo(() => segments(project), [project]);
   const [src, setSrc] = useState<string | null>(null);
   const media = playbackSource(project);
+
+  // Montage continu : regénéré (~10 s) quand les coupes changent ; l'aperçu le lit d'un trait.
+  const key = montageKey(media, segs, FPS);
+  const [montage, setMontage] = useState<{ key: string; url: string } | null>(null);
+  const [assembling, setAssembling] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      setAssembling(true);
+      api
+        .montage(project)
+        .then((m) => !cancelled && setMontage(m))
+        .catch((e) => console.error(e))
+        .finally(() => !cancelled && setAssembling(false));
+    }, 1200);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [key]);
+  const montageUrl = montage?.key === key ? montage.url : undefined;
   useEffect(() => {
     api.mediaUrl(media).then(setSrc);
   }, [media]);
@@ -98,7 +120,10 @@ export function Editor({ initial, onRendered }: { initial: Project; onRendered: 
   return (
     <div className="flex h-full">
       <section className="flex w-[380px] shrink-0 flex-col items-center gap-3 border-r border-neutral-800 p-4 pt-12">
-        {src && <Preview ref={preview} project={project} segs={segs} src={src} onTime={setTime} />}
+        {src && <Preview ref={preview} project={project} segs={segs} src={src} montage={montageUrl} onTime={setTime} />}
+        {!montageUrl && (
+          <p className="text-xs text-neutral-500">{assembling ? "Assemblage de l'aperçu fluide…" : "Aperçu provisoire (coupes en cours de mise à jour)"}</p>
+        )}
         <div className="text-xs text-neutral-400 tabular-nums">
           {fmt(toOutput(segs, time))} / {fmt(outputDuration(segs))}
           <span className="ml-2 text-neutral-600">({Math.round(removed)} s coupées)</span>

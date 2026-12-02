@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { parseProject, type Project } from "../core/project";
 import { autoEdit } from "../engine/autoedit";
 import { enhance } from "../engine/enhance";
+import { buildMontage } from "../engine/montage";
 import { modelPath, vadModelPath } from "../engine/config";
 import { prepare } from "../engine/prepare";
 import { render } from "../engine/render";
@@ -84,6 +85,10 @@ ipcMain.handle("auto-edit", async (_e, project: Project) => {
   await autoEdit(p);
   lastWritten = readFileSync(projectFile(p.source), "utf8");
   return loadProject(p.source);
+});
+ipcMain.handle("montage", async (_e, project: Project) => {
+  const m = await buildMontage(parseProject(project));
+  return { key: m.key, url: (await media).url(m.file) };
 });
 ipcMain.handle("reveal", (_e, path: string) => shell.showItemInFolder(path));
 ipcMain.handle("open-workspace", () => shell.openPath(workspaceDir()));

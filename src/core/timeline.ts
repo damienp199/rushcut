@@ -243,3 +243,17 @@ export function timedCaptions(p: Project, segs: Segment[]): TimedCaption[] {
     };
   });
 }
+
+/**
+ * Empreinte du montage (fichier lu + bornes des segments) : change dès qu'une coupe change.
+ * Sert à savoir si le fichier de montage continu (engine/montage.ts) est à jour.
+ */
+export function montageKey(source: string, segs: Segment[], fps: number): string {
+  const text = source + "|" + frameSegments(segs, fps).map((f) => `${f.srcFrom}:${f.to - f.from}`).join(",");
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h.toString(16).padStart(8, "0");
+}
