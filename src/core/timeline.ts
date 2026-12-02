@@ -36,7 +36,15 @@ export function removedIntervals(p: Project): Interval[] {
     const end = s.end >= p.duration ? p.duration : s.end - pad;
     if (end - start > MIN_CUT) raw.push({ start, end });
   }
-  for (const w of p.words) if (w.cut) raw.push({ start: w.start, end: w.end });
+  // Un mot coupé emporte la moitié de l'espace qui le sépare de ses voisins : rien du mot ne reste audible.
+  p.words.forEach((w, i) => {
+    if (!w.cut) return;
+    const prev = p.words[i - 1];
+    const next = p.words[i + 1];
+    const start = prev && prev.end <= w.start ? (prev.end + w.start) / 2 : w.start;
+    const end = next && next.start >= w.end ? (w.end + next.start) / 2 : w.end;
+    raw.push({ start, end });
+  });
   return merge(raw);
 }
 

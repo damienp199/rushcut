@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { envelope, quietest, silencesFromSpeech } from "./cuts";
+import { envelope, quietest, refineWordBoundaries, silencesFromSpeech } from "./cuts";
 
 /** Enveloppe de test : -20 dB partout, sauf des creux donnés (s → dB). */
 const env = (seconds: number, dips: Record<number, number> = {}) => {
@@ -43,5 +43,17 @@ describe("cuts", () => {
     expect(e.db.length).toBe(10);
     expect(e.db[0]).toBeCloseTo(-6, 0);
     expect(quietest(e, 0, 0.1)).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe("frontières de mots", () => {
+  it("cale les mots sur les bords d'un blanc", () => {
+    const words = [
+      { start: 0, end: 1.2 },
+      { start: 1.6, end: 2.5 },
+    ];
+    refineWordBoundaries(words, [{ start: 1.05, end: 1.5 }]);
+    expect(words[0]!.end).toBe(1.05);
+    expect(words[1]!.start).toBe(1.5);
   });
 });

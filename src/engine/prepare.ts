@@ -1,13 +1,16 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { envelope, silencesFromSpeech } from "../core/cuts";
+import { envelope, refineWordBoundaries, silencesFromSpeech } from "../core/cuts";
 import { Project, type Silence, type Word } from "../core/project";
+import { alignWords } from "./align";
 import { run } from "./run";
 import { projectDir, saveProject } from "./workspace";
 
 export interface PrepareOptions {
   /** Chemin du modèle whisper.cpp (ggml). */
   model: string;
+  /** Racine du dépôt (scripts/align.py, models/). */
+  repoRoot: string;
   /** Modèle Silero (détection de la parole). */
   vadModel: string;
   language?: string;
@@ -30,8 +33,17 @@ export async function prepare(source: string, opts: PrepareOptions): Promise<Pro
   step("Transcription");
   const words = await transcribe(wav, dir, opts.model, opts.language ?? "fr");
 
+  step("Alignement précis des mots");
+  let aligned = false;
+  try {
+    aligned = await alignWords(words, wav, dir, opts.repoRoot);
+  } catch (err) {
+    console.error("Alignement forcé indisponible, temps de Whisper conservés :", err);
+  }
+
   step("Détection des blancs");
   const silences = await detectSilences(wav, duration, opts.vadModel);
+  if (!aligned) refineWordBoundaries(words, silences);
 
   const project = Project.parse({
     version: 1,
@@ -120,7 +132,7 @@ async function detectSilences(wav: string, duration: number, vadModel: string): 
 }
 
 /** Échantillons d'un WAV PCM 16 bits (cherche le bloc « data »). */
-function readPcm16(wav: string): Int16Array {
+export function readPcm16(wav: string): Int16Array {
   const buf = readFileSync(wav);
   let offset = 12;
   while (offset < buf.length - 8) {

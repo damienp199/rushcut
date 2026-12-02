@@ -11,6 +11,9 @@ export const Word = z.object({
   breakAfter: z.boolean().default(false),
   /** true = mot-clé mis en avant dans les sous-titres (couleur, taille), choisi par Claude. */
   emphasis: z.boolean().default(false),
+  /** Coupe décidée par Claude : type (voir CUT_TYPES) et raison lisible. Absent = coupe manuelle ou aucune. */
+  cutType: z.string().optional(),
+  cutReason: z.string().optional(),
 });
 export type Word = z.infer<typeof Word>;
 
@@ -20,6 +23,8 @@ export const Silence = z.object({
   end: z.number(),
   /** false = on garde ce blanc (ne pas le couper). */
   cut: z.boolean().default(true),
+  /** Blanc gardé par Claude (pour le rythme) : remis à zéro quand Claude repasse. */
+  keptByClaude: z.boolean().optional(),
 });
 export type Silence = z.infer<typeof Silence>;
 
@@ -45,6 +50,13 @@ export const Settings = z.object({
   wordsPerCaption: z.number().int().min(1).default(3),
   /** Normalisation du volume (LUFS). */
   loudness: z.number().default(-14),
+  /**
+   * Ce que Claude a le droit de couper : fidele = la forme (faux départs, tics) ; equilibre = + répétitions,
+   * reformulations, transitions creuses ; serre = + digressions, exemples redondants, tout ce qui n'ajoute rien.
+   */
+  density: z.enum(["fidele", "equilibre", "serre"]).default("equilibre"),
+  /** Durée cible en secondes (0 = aucune) : Claude coupe par ordre d'importance jusqu'à l'approcher. */
+  targetDuration: z.number().default(0),
   /** Look couleur (luts/<look>.cube), appliqué après l'étalonnage automatique. */
   look: Look.default("cinema"),
 });

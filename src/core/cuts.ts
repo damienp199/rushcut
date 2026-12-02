@@ -58,3 +58,30 @@ export function envelope(samples: Int16Array, sampleRate: number, frame = 0.01):
   }
   return { db, frame };
 }
+
+/**
+ * Recale les limites des mots sur le son. Whisper donne des temps à ±0,1 s : couper un mot avec ces temps
+ * laisse entendre la moitié d'un mot. Chaque frontière est :
+ * - le bord du blanc (Silero) quand un blanc sépare les deux mots ;
+ * - sinon l'estimation de l'aligneur (inchangée).
+ * Les temps sont modifiés en place. Les mots restent ordonnés et sans chevauchement.
+ */
+export function refineWordBoundaries(words: { start: number; end: number }[], silences: Interval[]): void {
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i]!;
+    const next = words[i + 1];
+    // Blanc juste avant ce mot : le mot commence à la fin du blanc.
+    const before = silences.find((s) => s.end > (words[i - 1]?.start ?? -1) && Math.abs(s.end - w.start) < 0.35);
+    if (before && before.end < (next?.start ?? Infinity)) w.start = Math.max(w.start - 0.35, before.end);
+    if (!next) continue;
+    // Blanc entre ce mot et le suivant : fin du mot = début du blanc, début du suivant = fin du blanc.
+    const gap = silences.find((s) => s.start >= w.start && s.end <= next.start + 0.35 && s.start < next.start + 0.2);
+    if (gap) {
+      w.end = Math.max(w.start + 0.05, gap.start);
+      next.start = gap.end;
+      continue;
+    }
+    // Pas de blanc : on garde l'estimation de l'aligneur. Un creux d'énergie n'est pas fiable ici :
+    // dans une parole continue, le point le plus calme tombe souvent DANS un mot (le « t » de « juste|ment »).
+  }
+}

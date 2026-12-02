@@ -1,83 +1,65 @@
+import { applyEdit, type EditResponse, type EditStats } from "../core/editing";
 import type { Project } from "../core/project";
+import { outputDuration, segments } from "../core/timeline";
 import { run } from "./run";
 import { projectDir, saveProject } from "./workspace";
 
-export interface AutoEditResult {
-  breaks: number;
-  cuts: number;
-  keptPauses: number;
-  hook: string;
-  notes: string;
-}
+export type AutoEditResult = EditStats;
 
-const prompt = (transcript: string, profile: string) => `Tu es monteur vidéo pour des ${profile === "short" ? "shorts Instagram verticaux" : "vidéos YouTube"} en français.
-Voici la transcription mot à mot d'une vidéo brute. Chaque mot est précédé de son numéro ; [pause Xs] indique un blanc.
+const DENSITY = {
+  fidele: `Densité FIDÈLE : coupe uniquement la forme (types faux-départ, tic, prise ratée). Ne touche pas au fond.`,
+  equilibre: `Densité ÉQUILIBRÉE : coupe la forme (faux-départ, tic, prise ratée) ET resserre le discours : idée dite deux fois (répétition, garde la meilleure formulation), reformulation qui n'apporte rien (reformulation), transition creuse type « donc voilà », « du coup pour revenir à ça » (transition). Garde les digressions et les exemples.`,
+  serre: `Densité SERRÉE : coupe la forme ET tout ce qui n'ajoute pas de sens : répétition, reformulation, transition, digression qui ne sert pas le propos (digression), exemple redondant quand un autre dit la même chose (exemple), phrase sans apport (superflu). Le message doit rester entier, juste plus dense.`,
+};
+
+function prompt(p: Project, transcript: string): string {
+  const now = outputDuration(segments(p));
+  const target = p.settings.targetDuration > 0 ? p.settings.targetDuration : 0;
+  return `Tu es monteur vidéo pour des ${p.profile === "short" ? "shorts Instagram verticaux" : "vidéos YouTube"} en français.
+Voici la transcription mot à mot d'une vidéo brute. Chaque mot est précédé de son numéro ; [pause P… Xs] indique un blanc ; [t=…s] donne le temps.
+Après coupe des blancs, la vidéo dure ${Math.round(now)} s.
 
 ${transcript}
 
-Fais une première passe de montage et réponds UNIQUEMENT avec un objet JSON, sans texte autour :
-{"breaks": [numéros], "emphasis": [numéros], "cuts": [[début, fin], ...], "keepPauses": [numéros P], "hook": "...", "notes": "..."}
+Fais la passe de montage et réponds UNIQUEMENT avec un objet JSON, sans texte autour :
+{"breaks": [numéros], "emphasis": [numéros], "cuts": [{"from": n, "to": n, "type": "...", "reason": "..."}], "keepPauses": ["P…"], "hook": "...", "notes": "..."}
 
 Par défaut, toutes les pauses sont coupées pour un rythme serré.
 
+- cuts : plages de mots (incluses) à retirer.
+  ${DENSITY[p.settings.density]}
+  ${target ? `Durée cible : environ ${target} s. Coupe par ordre d'importance (le moins utile d'abord) jusqu'à l'approcher, sans sacrifier le message.` : ""}
+  Règles : coupe des phrases ou propositions ENTIÈRES (jamais au milieu d'une phrase, sauf faux départ ou tic) ; ne coupe jamais l'accroche des premières phrases, l'idée principale ni l'appel à l'action de la fin ; une répétition volontaire pour insister se garde. En cas de doute, ne coupe pas.
+  type : un de faux-départ, tic, prise ratée, répétition, reformulation, transition, digression, exemple, superflu.
+  reason : courte, en français, ce qui justifie la coupe (ex. « redit l'idée du mot 120 »).
 - breaks : numéros des mots APRÈS lesquels un sous-titre se termine. Groupes de sens de 1 à 4 mots, lisibles d'un coup d'œil : ne sépare jamais un article de son nom, une préposition de son complément, un pronom de son verbe ; un mot fort peut rester seul pour l'impact ; une fin de phrase termine toujours un groupe.
-- emphasis : numéros des mots-clés à mettre en avant visuellement (couleur, taille) : le mot qui porte l'idée, un chiffre, une promesse, un contraste. Environ un mot toutes les 2 ou 3 phrases, jamais un mot-outil.
-- cuts : plages de numéros de mots (incluses) à retirer : faux départs, phrases recommencées (garde la dernière version, la meilleure), répétitions accidentelles, « euh » isolés. Sois prudent : en cas de doute, ne coupe pas.
-- keepPauses : numéros des pauses (P…) à GARDER parce qu'elles servent le propos : silence juste après une question posée au spectateur, temps avant une chute ou une phrase forte, respiration entre deux idées distinctes. Rare : quelques-unes au plus.
+- emphasis : numéros des mots-clés à mettre en avant visuellement (couleur, taille) : le mot qui porte l'idée, un chiffre, une promesse, un contraste. Environ un mot toutes les 2 ou 3 phrases, jamais un mot-outil, jamais un mot coupé.
+- keepPauses : pauses (P…) à GARDER parce qu'elles servent le propos : silence après une question au spectateur, temps avant une chute ou une phrase forte, respiration entre deux idées distinctes. Rare : quelques-unes au plus.
 - hook : accroche de 3 à 7 mots affichée en haut au début, tirée de la promesse principale de la vidéo, avec les mots de l'auteur.
-- notes : une phrase sur ce que tu as fait.`;
+- notes : une ou deux phrases sur ce que tu as fait.`;
+}
 
-/** Première passe de montage par Claude : coupures de sous-titres par le sens, prises ratées, accroche. */
+/** Passe de montage par Claude : coupes (forme et fond selon la densité), sous-titres par le sens, mots-clés, pauses, accroche. */
 export async function autoEdit(p: Project): Promise<AutoEditResult> {
   const parts: string[] = [];
   const pauses = p.silences.map((s, index) => ({ ...s, index })).filter((s) => s.start > 0 && s.end < p.duration);
+  let nextMark = 0;
   p.words.forEach((w, i) => {
     while (pauses[0] && pauses[0].start < w.start) {
       const s = pauses.shift()!;
       parts.push(`[pause P${s.index} ${(s.end - s.start).toFixed(1)}s]`);
     }
+    if (w.start >= nextMark) {
+      parts.push(`[t=${Math.round(w.start)}s]`);
+      nextMark = w.start + 10;
+    }
     parts.push(`${i}:${w.text.trim()}`);
   });
 
-  const { stdout } = await run(
-    "claude",
-    ["-p", prompt(parts.join(" "), p.profile), "--output-format", "json"],
-    undefined,
-    projectDir(p.source),
-  );
+  const { stdout } = await run("claude", ["-p", prompt(p, parts.join(" ")), "--output-format", "json"], undefined, projectDir(p.source));
   const answer = String((JSON.parse(stdout) as { result?: string }).result ?? "");
-  const json = answer.slice(answer.indexOf("{"), answer.lastIndexOf("}") + 1);
-  const r = JSON.parse(json) as {
-    breaks?: number[];
-    emphasis?: number[];
-    cuts?: [number, number][];
-    keepPauses?: (number | string)[];
-    hook?: string;
-    notes?: string;
-  };
-  let kept = 0;
-  for (const k of r.keepPauses ?? []) {
-    const s = p.silences[Number(String(k).replace(/^P/i, ""))];
-    if (s && s.start > 0 && s.end < p.duration) {
-      s.cut = false;
-      kept++;
-    }
-  }
-
-  const n = p.words.length;
-  const valid = (i: unknown): i is number => Number.isInteger(i) && (i as number) >= 0 && (i as number) < n;
-  p.words.forEach((w) => (w.breakAfter = false));
-  for (const i of r.breaks ?? []) if (valid(i)) p.words[i]!.breakAfter = true;
-  p.words.forEach((w) => (w.emphasis = false));
-  for (const i of r.emphasis ?? []) if (valid(i)) p.words[i]!.emphasis = true;
-  let cuts = 0;
-  for (const [a, b] of r.cuts ?? []) {
-    if (!valid(a) || !valid(b) || b < a || b - a > 60) continue;
-    for (let i = a; i <= b; i++) p.words[i]!.cut = true;
-    cuts += b - a + 1;
-  }
-  const hook = (r.hook ?? "").trim();
-  if (hook && !p.hook.trim()) p.hook = hook;
+  const response = JSON.parse(answer.slice(answer.indexOf("{"), answer.lastIndexOf("}") + 1)) as EditResponse;
+  const stats = applyEdit(p, response);
   saveProject(p);
-  return { breaks: (r.breaks ?? []).filter(valid).length, cuts, keptPauses: kept, hook, notes: r.notes ?? "" };
+  return stats;
 }

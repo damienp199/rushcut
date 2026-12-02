@@ -4,8 +4,8 @@ App Electron de montage vidéo simple : vidéo brute → coupes, sous-titres ani
 
 ## Flux
 
-1. `engine/prepare.ts` : audio 16 kHz → transcription whisper.cpp avec alignement DTW (temps par mot) → blancs détectés par Silero (`whisper-vad-speech-segments`), bords recalés sur le point le plus calme (`core/cuts.ts`) → `projet.json`.
-2. `engine/autoedit.ts` : passe Claude (`claude -p`) : coupures de sous-titres par le sens (`breakAfter`), mots-clés (`emphasis`), prises ratées (`cut`), pauses à garder, accroche.
+1. `engine/prepare.ts` : audio 16 kHz → transcription whisper.cpp (DTW) → alignement forcé des mots (`engine/align.ts` + `scripts/align.py`, modèle MMS ONNX, via `uv`) → blancs détectés par Silero (`whisper-vad-speech-segments`), bords recalés sur le point le plus calme (`core/cuts.ts`) → `projet.json`. En parallèle de la passe Claude : `engine/enhance.ts` (balance des blancs auto, look LUT, son RNNoise/EQ/compression) → `projets/<id>/source-<look>-v<N>.mp4`.
+2. `engine/autoedit.ts` : passe Claude (`claude -p`), réglée par `settings.density` (fidèle / équilibré / serré) et `settings.targetDuration` : coupes de forme et de fond avec type et raison (`cutType`, `cutReason`, logique dans `core/editing.ts`), sous-titres par le sens (`breakAfter`), mots-clés (`emphasis`), pauses à garder, accroche. Une nouvelle passe remplace les décisions de Claude, jamais les coupes manuelles.
 3. App : aperçu = composition Remotion (`video/Main.tsx`) dans `@remotion/player`. Toute modification réécrit `projet.json` ; une modification externe (chat Claude, `main/claude.ts`) est rechargée en direct.
 4. `engine/render.ts` : rendu Remotion CLI → normalisation du son ffmpeg → `engine/verify.ts` retranscrit la sortie et signale les mots attendus absents.
 
@@ -25,7 +25,8 @@ App Electron de montage vidéo simple : vidéo brute → coupes, sous-titres ani
 
 ## Pièges
 
-- whisper.cpp : le DTW exige `-nfa` ; sans DTW, les temps de mots dérivent et des mots tombent dans les blancs.
+- Temps des mots : ceux de Whisper (même DTW, qui exige `-nfa`) sont à ±0,1 s, insuffisant pour couper un mot. L'alignement forcé est indispensable ; ne pas le remplacer par un recalage sur les creux d'énergie (dans la parole continue, le creux tombe souvent dans un mot).
+- Un mot coupé emporte la moitié de l'espace avec ses voisins (`removedIntervals`).
 - pnpm 11 : les dépendances à script d'installation doivent être listées dans `pnpm-workspace.yaml` (`allowBuilds`). Le binaire `esbuild` en shim pnpm ne s'exécute pas : passer par `scripts/build-main.mjs`.
 - Une app lancée depuis le Dock n'a pas le PATH du terminal : `engine/run.ts` ajoute Homebrew et `~/.local/bin`.
 - Politique de sécurité de la page (`renderer/index.html`) : Remotion a besoin de `data:` en `media-src`.

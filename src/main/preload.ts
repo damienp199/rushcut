@@ -17,6 +17,7 @@ const api: RushcutApi = {
   save: (project) => ipcRenderer.invoke("save", project),
   render: (project) => ipcRenderer.invoke("render", project),
   enhance: (project) => ipcRenderer.invoke("enhance", project),
+  autoEdit: (project) => ipcRenderer.invoke("auto-edit", project),
   reveal: (path) => ipcRenderer.invoke("reveal", path),
   openWorkspace: () => ipcRenderer.invoke("open-workspace"),
   askClaude: (source, message) => ipcRenderer.invoke("ask-claude", source, message),

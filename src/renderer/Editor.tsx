@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isEnhanced, LOOKS, playbackSource, type Look, type Project } from "../core/project";
 import type { Issue } from "../core/verify";
+import { cutSummary } from "../core/editing";
 import { hasSemanticBreaks, outputDuration, segments, toOutput } from "../core/timeline";
 import { Chat } from "./Chat";
 import { Preview, type PreviewHandle } from "./Preview";
@@ -103,6 +104,7 @@ export function Editor({ initial, onRendered }: { initial: Project; onRendered: 
           <span className="ml-2 text-neutral-600">({Math.round(removed)} s coupées)</span>
         </div>
         <Settings project={project} update={update} />
+        <Density project={project} update={update} onEdited={(p) => setProject(p)} />
         {enhancing && <p className="text-xs text-amber-300">Application du look « {project.settings.look} »… (environ 1 min, aperçu brut en attendant)</p>}
         <div className="mt-auto w-full">
           {render && !render.output && !render.error ? (
@@ -148,6 +150,67 @@ export function Editor({ initial, onRendered }: { initial: Project; onRendered: 
         <Transcript project={project} time={time} update={update} seek={(t) => preview.current?.seek(t)} />
         <Chat source={project.source} />
       </section>
+    </div>
+  );
+}
+
+/** Densité du montage + relance de la passe Claude, avec le résumé de ce qu'il a coupé. */
+function Density(props: { project: Project; update: (fn: (p: Project) => Project) => void; onEdited: (p: Project) => void }) {
+  const { project, update, onEdited } = props;
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const summary = cutSummary(project);
+  const rerun = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      onEdited(await api.autoEdit(project));
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="w-full space-y-1.5 rounded-lg bg-neutral-900 p-2.5 text-sm">
+      <div className="flex items-center gap-2 text-neutral-300">
+        Densité
+        <select
+          className="rounded bg-neutral-800 px-1"
+          value={project.settings.density}
+          onChange={(e) => {
+            const density = e.target.value as Project["settings"]["density"];
+            update((p) => ({ ...p, settings: { ...p.settings, density } }));
+          }}
+        >
+          <option value="fidele">fidèle</option>
+          <option value="equilibre">équilibré</option>
+          <option value="serre">serré</option>
+        </select>
+        <input
+          type="number"
+          min={0}
+          step={5}
+          className="w-16 rounded bg-neutral-800 px-1 text-right"
+          title="Durée cible en secondes (0 = aucune)"
+          value={project.settings.targetDuration || ""}
+          placeholder="cible"
+          onChange={(e) => {
+            const targetDuration = Number(e.target.value) || 0;
+            update((p) => ({ ...p, settings: { ...p.settings, targetDuration } }));
+          }}
+        />
+        <span className="text-xs text-neutral-500">s</span>
+        <button
+          onClick={rerun}
+          disabled={busy}
+          className="ml-auto rounded bg-neutral-700 px-2 py-0.5 text-xs hover:bg-neutral-600 disabled:opacity-50"
+        >
+          {busy ? "Claude monte…" : "Relancer Claude"}
+        </button>
+      </div>
+      {summary && <p className="text-xs text-neutral-400">Claude : {summary}</p>}
+      {error && <p className="text-xs text-red-400">{error}</p>}
     </div>
   );
 }

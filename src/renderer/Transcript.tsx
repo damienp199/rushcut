@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { cutFamily } from "../core/editing";
 import type { Project } from "../core/project";
 
 interface Props {
@@ -65,7 +66,7 @@ export function Transcript({ project, time, update, seek }: Props) {
   return (
     <div ref={container} className="min-h-0 flex-1 overflow-y-auto px-8 pb-8">
       <p className="mb-4 text-xs text-neutral-500">
-        Clic : aller au mot · Maj+clic : sélectionner · Suppr : couper/remettre · Double-clic : corriger · ⌥+clic : couper le
+        <span className="text-red-400/80 line-through">forme</span> / <span className="text-amber-400/80 line-through">fond</span> : coupé par Claude (raison au survol) · Clic : aller au mot · Maj+clic : sélectionner · Suppr : couper/remettre · Double-clic : corriger · ⌥+clic : couper le
         sous-titre après ce mot (|) · Clic sur ⏸ : garder/couper le blanc · ⌘Z : annuler
       </p>
       <div className="select-none text-[17px] leading-9">
@@ -132,8 +133,9 @@ export function Transcript({ project, time, update, seek }: Props) {
                   }
                 }}
                 onDoubleClick={() => setEditing(i)}
+                title={w.cut && w.cutType ? `Coupé par Claude — ${w.cutType}${w.cutReason ? ` : ${w.cutReason}` : ""}` : undefined}
                 className={`cursor-pointer rounded px-[1px] ${
-                  w.cut ? "text-red-400/60 line-through" : ""
+                  w.cut ? (cutFamily(w.cutType) === "fond" ? "text-amber-400/70 line-through" : "text-red-400/60 line-through") : ""
                 } ${inSel(i) ? "bg-sky-700/60" : ""} ${i === activeWord ? "bg-yellow-300 text-black" : "hover:bg-neutral-800"}`}
               >
                 {w.text.trim()}

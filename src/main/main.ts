@@ -55,7 +55,7 @@ ipcMain.handle("load", (_e, source: string) => {
 });
 ipcMain.handle("prepare", async (e, source: string) => {
   const step = (s: string) => e.sender.send("prepare-step", s);
-  let p = await prepare(source, { model: modelPath(repoRoot), vadModel: vadModelPath(repoRoot), onStep: step });
+  let p = await prepare(source, { model: modelPath(repoRoot), repoRoot, vadModel: vadModelPath(repoRoot), onStep: step });
   step("Montage par Claude et amélioration de l'image et du son");
   // En parallèle, sur le même objet projet (chacun enregistre, le dernier enregistrement contient tout).
   const [claude, look] = await Promise.allSettled([autoEdit(p), enhance(p, repoRoot)]);
@@ -77,6 +77,13 @@ ipcMain.handle("enhance", async (_e, project: Project) => {
   const p = await enhance(parseProject(project), repoRoot);
   lastWritten = readFileSync(projectFile(p.source), "utf8");
   return p;
+});
+ipcMain.handle("auto-edit", async (_e, project: Project) => {
+  const p = parseProject(project);
+  save(p);
+  await autoEdit(p);
+  lastWritten = readFileSync(projectFile(p.source), "utf8");
+  return loadProject(p.source);
 });
 ipcMain.handle("reveal", (_e, path: string) => shell.showItemInFolder(path));
 ipcMain.handle("open-workspace", () => shell.openPath(workspaceDir()));

@@ -8,6 +8,7 @@ const context = (file: string) => `Tu es le monteur vidéo de Rushcut. Tu montes
 Ce fichier décrit le montage d'une vidéo brute ; l'app le recharge dès que tu l'enregistres.
 - words[] : mots transcrits (text, start, end en secondes source). cut: true retire le mot (et le passage) du montage.
   breakAfter: true termine un sous-titre après ce mot (groupes de sens de 1 à 4 mots, sans séparer article/nom, préposition/complément).
+- Une coupe décidée par toi porte cutType (faux-départ, tic, prise ratée, répétition, reformulation, transition, digression, exemple, superflu) et cutReason (courte raison en français) : renseigne-les quand tu coupes.
 - silences[] : blancs détectés. cut: true (défaut) les coupe ; false les garde.
 - hook : texte d'accroche affiché en haut au début (vide = aucun). hookDuration en secondes.
 - settings.look : look couleur (naturel, cinema, chaud, froid, film, sombre).

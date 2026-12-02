@@ -53,6 +53,14 @@ describe("timeline", () => {
     expect(captions(p, segs).flatMap((c) => c.words.map((w) => w.text))).not.toContain("euh");
   });
 
+  it("un mot coupé emporte la moitié de l'espace avec ses voisins", () => {
+    const p = base({ silences: [] });
+    p.words[1]!.cut = true; // « à » 1–1.2, voisins « Bonjour » (fin 1) et « tous. » (début 1.2)
+    p.words[0]!.end = 0.9;
+    p.words[2]!.start = 1.3;
+    expect(removedIntervals(p)).toEqual([{ start: 0.95, end: 1.25 }]);
+  });
+
   it("un blanc gardé n'est pas coupé", () => {
     const p = base();
     p.silences[1]!.cut = false;

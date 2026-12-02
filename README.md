@@ -4,10 +4,10 @@ Montage vidéo automatique pour vidéos face caméra : tu déposes la vidéo bru
 
 ## Installation (une fois)
 
-Prérequis : Node 22+, pnpm, ffmpeg, whisper.cpp (`whisper-cli`), Claude Code (`claude`).
+Prérequis : Node 22+, pnpm, ffmpeg, whisper.cpp (`whisper-cli`), uv (alignement des mots), Claude Code (`claude`). Mac Apple Silicon recommandé.
 
 ```bash
-brew install node pnpm ffmpeg whisper-cpp
+brew install node pnpm ffmpeg whisper-cpp uv
 ```
 
 ```bash
@@ -15,8 +15,10 @@ pnpm install
 ```
 
 ```bash
-mkdir -p models && curl -L -o models/ggml-large-v3-turbo-q5_0.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin && curl -L -o models/ggml-silero-v5.1.2.bin https://huggingface.co/ggml-org/whisper-vad/resolve/main/ggml-silero-v5.1.2.bin
+mkdir -p models && curl -L -o models/ggml-large-v3-turbo-q5_0.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin && curl -L -o models/ggml-silero-v5.1.2.bin https://huggingface.co/ggml-org/whisper-vad/resolve/main/ggml-silero-v5.1.2.bin && curl -L -o models/voix.rnnn https://raw.githubusercontent.com/GregorR/rnnoise-models/master/somnolent-hogwash-2018-09-01/sh.rnnn
 ```
+
+Le modèle d'alignement des mots (`models/mms-align.onnx`, 1,2 Go) se télécharge tout seul à la première préparation.
 
 ## Utilisation
 

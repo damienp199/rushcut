@@ -13,6 +13,8 @@ export interface RushcutApi {
   render(project: Project): Promise<RenderResult>;
   /** Regénère la source améliorée (après un changement de look). */
   enhance(project: Project): Promise<Project>;
+  /** Relance la passe de montage Claude (densité, durée cible du projet). */
+  autoEdit(project: Project): Promise<Project>;
   reveal(path: string): Promise<void>;
   openWorkspace(): Promise<void>;
   askClaude(source: string, message: string): Promise<string>;
