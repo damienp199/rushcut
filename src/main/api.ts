@@ -1,0 +1,23 @@
+import type { Project } from "../core/project";
+import type { RenderResult } from "../engine/render";
+import type { VideoEntry } from "../engine/workspace";
+
+/** API exposée à l'interface par le preload (window.rushcut). */
+export interface RushcutApi {
+  listVideos(): Promise<VideoEntry[]>;
+  /** URL http locale d'une vidéo (pour l'aperçu Remotion). */
+  mediaUrl(path: string): Promise<string>;
+  prepare(source: string): Promise<Project>;
+  load(source: string): Promise<Project | null>;
+  save(project: Project): Promise<void>;
+  render(project: Project): Promise<RenderResult>;
+  /** Regénère la source améliorée (après un changement de look). */
+  enhance(project: Project): Promise<Project>;
+  reveal(path: string): Promise<void>;
+  openWorkspace(): Promise<void>;
+  askClaude(source: string, message: string): Promise<string>;
+  /** Le projet ouvert a été modifié hors de l'app (par Claude). */
+  onProjectChanged(cb: (project: Project) => void): () => void;
+  onPrepareStep(cb: (step: string) => void): () => void;
+  onRenderProgress(cb: (ratio: number) => void): () => void;
+}

@@ -1,0 +1,86 @@
+import { z } from "zod";
+
+/** Un mot transcrit. Les temps sont en secondes dans la vidéo source. */
+export const Word = z.object({
+  text: z.string(),
+  start: z.number(),
+  end: z.number(),
+  /** true = le mot est retiré du montage (et de ses sous-titres). */
+  cut: z.boolean().default(false),
+  /** true = le sous-titre se termine après ce mot (groupes de sens, posés par Claude). */
+  breakAfter: z.boolean().default(false),
+  /** true = mot-clé mis en avant dans les sous-titres (couleur, taille), choisi par Claude. */
+  emphasis: z.boolean().default(false),
+});
+export type Word = z.infer<typeof Word>;
+
+/** Un silence détecté dans l'audio source. */
+export const Silence = z.object({
+  start: z.number(),
+  end: z.number(),
+  /** false = on garde ce blanc (ne pas le couper). */
+  cut: z.boolean().default(true),
+});
+export type Silence = z.infer<typeof Silence>;
+
+export const Profile = z.enum(["short", "long"]);
+export type Profile = z.infer<typeof Profile>;
+
+export const LOOKS = ["naturel", "cinema", "chaud", "froid", "film", "sombre"] as const;
+export const Look = z.enum(LOOKS);
+export type Look = z.infer<typeof Look>;
+
+export const Settings = z.object({
+  /**
+   * Marge supplémentaire de chaque côté d'un blanc coupé (s). 0 par défaut : les bords des blancs
+   * sont déjà recalés sur le point le plus calme à la préparation (voir core/cuts.ts).
+   */
+  padding: z.number().default(0),
+  /** Zoom alterné à chaque coupe (masque les jump cuts). */
+  zoom: z.boolean().default(true),
+  zoomScale: z.number().default(1.12),
+  /** Sous-titres incrustés. */
+  captions: z.boolean().default(true),
+  /** Nombre max de mots affichés ensemble quand aucune coupure de sens (breakAfter) n'est posée. */
+  wordsPerCaption: z.number().int().min(1).default(3),
+  /** Normalisation du volume (LUFS). */
+  loudness: z.number().default(-14),
+  /** Look couleur (luts/<look>.cube), appliqué après l'étalonnage automatique. */
+  look: Look.default("cinema"),
+});
+export type Settings = z.infer<typeof Settings>;
+
+export const Project = z.object({
+  version: z.literal(1),
+  /** Chemin absolu de la vidéo brute. */
+  source: z.string(),
+  profile: Profile.default("short"),
+  duration: z.number(),
+  width: z.number(),
+  height: z.number(),
+  /** Texte d'accroche affiché en haut pendant les premières secondes. Vide = aucun. */
+  hook: z.string().default(""),
+  hookDuration: z.number().default(3),
+  settings: Settings.default(Settings.parse({})),
+  /** Version améliorée de la source (image + son), utilisée par l'aperçu et le rendu ; et le look qu'elle porte. */
+  enhanced: z.object({ file: z.string(), look: Look, version: z.number().default(1) }).optional(),
+  words: z.array(Word),
+  silences: z.array(Silence),
+});
+export type Project = z.infer<typeof Project>;
+
+export function parseProject(json: unknown): Project {
+  return Project.parse(json);
+}
+
+/** Fichier que l'aperçu et le rendu lisent : la source améliorée si elle porte le look choisi, sinon la brute. */
+export function playbackSource(p: Project): string {
+  return isEnhanced(p) ? p.enhanced!.file : p.source;
+}
+
+/** Version de la chaîne d'amélioration : l'incrémenter fait regénérer les sources déjà traitées. */
+export const ENHANCE_VERSION = 2;
+
+export function isEnhanced(p: Project): boolean {
+  return !!p.enhanced && p.enhanced.look === p.settings.look && p.enhanced.version === ENHANCE_VERSION;
+}
