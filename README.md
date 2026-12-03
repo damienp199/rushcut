@@ -28,13 +28,11 @@ pnpm start
 
 1. Dépose une vidéo dans `~/Desktop/montage/brut/` (ou le dossier de `RUSHCUT_DIR`).
 2. Dans l'app : choisis-la → **Préparer le montage** (environ 1 min pour 3 min de vidéo).
-3. Regarde l'aperçu. Corrige au clic dans la transcription, ou demande à Claude en bas (« coupe le passage sur… », « accroche plus courte »).
-4. **Valider et exporter** → le MP4 arrive dans `montage/edit/`, vérifié automatiquement.
-
-Raccourcis de la transcription : clic = aller au mot · Maj+clic = sélectionner · Suppr = couper/remettre · double-clic = corriger · ⌥+clic = fin de sous-titre · clic sur ⏸ = garder/couper un blanc · ⌘Z = annuler.
+3. Regarde l'aperçu. Corrige dans la transcription, ou demande à Claude dans le chat (« coupe le passage sur… », « accroche plus courte »).
+4. **Exporter** → le MP4 arrive dans `montage/edit/`, vérifié automatiquement.
 
 ## Faire évoluer l'outil
 
-Ouvre Claude Code dans ce dossier et décris ce que tu veux changer. `AGENTS.md` lui explique le fonctionnement.
+Ouvre Claude Code dans ce dossier et décris ce que tu veux changer. `AGENTS.md` et `GLOSSARY.md` lui expliquent le fonctionnement.
 
 Remotion (rendu vidéo) : licence gratuite pour un indépendant ou une équipe de 3 personnes maximum.
