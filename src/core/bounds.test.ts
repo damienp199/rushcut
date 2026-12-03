@@ -37,6 +37,14 @@ describe("frontières des mots", () => {
     expect(cursorRange(p, 2, "start")).toEqual({ lo: 1.65, hi: expect.closeTo(2.91, 5) });
   });
 
+  it("une frontière peut entrer dans un mot retiré (on en récupère une partie)", () => {
+    const p = project();
+    p.words[2]!.cut = true; // « automatiser. » retiré
+    p.words[1]!.endOffset = 300; // « pouvoir » prolongé dans le passage retiré
+    expect(keptBounds(p)[1]!.end).toBeGreaterThan(1.7);
+    expect(cursorRange(p, 1, "end").hi).toBeCloseTo(keptBounds(p)[3]!.start);
+  });
+
   it("décaler le début d'un mot crée un blanc retiré", () => {
     const p = project();
     p.words[2]!.startOffset = 400;

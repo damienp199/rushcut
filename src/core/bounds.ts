@@ -76,17 +76,17 @@ export function keptBounds(p: Project): Bounds[] {
   w.forEach((x, i) => {
     if (x.cut) return;
     const o = out[i]!;
-    // Voisin retiré : on ne déborde pas sur sa voix ; extrémités de la vidéo.
-    const prev = w[i - 1];
-    const next = w[i + 1];
-    o.start = Math.max(o.start, !prev ? 0 : prev.cut ? prev.end : -Infinity);
-    o.end = Math.min(o.end, !next ? p.duration : next.cut ? next.start : Infinity);
-    // Voisin gardé qui chevauche : la frontière déplacée à la main cède ; si les deux l'ont été, elles se rejoignent.
-    if (next && !next.cut) {
-      const n = out[i + 1]!;
+    o.start = Math.max(o.start, 0);
+    o.end = Math.min(o.end, p.duration);
+    // Mot gardé suivant (les mots retirés entre les deux ne bloquent pas : y pousser une frontière en récupère
+    // une partie). S'ils se chevauchent, la frontière déplacée à la main cède ; si les deux l'ont été, elles se
+    // rejoignent.
+    const k = nextKept(p, i);
+    if (k >= 0) {
+      const n = out[k]!;
       if (o.end > n.start) {
         const mine = x.endOffset !== 0;
-        const theirs = next.startOffset !== 0;
+        const theirs = w[k]!.startOffset !== 0;
         if (mine && !theirs) o.end = n.start;
         else if (theirs && !mine) n.start = o.end;
         else o.end = n.start = (o.end + n.start) / 2;
@@ -100,17 +100,19 @@ export function keptBounds(p: Project): Bounds[] {
   return out;
 }
 
-/** Plage permise (s) pour la frontière d'un mot : entre la frontière du mot voisin et l'autre bord du mot. */
+/**
+ * Plage permise (s) pour la frontière d'un mot : jusqu'à la frontière du mot gardé voisin (on peut entrer dans
+ * un passage retiré), et jamais au-delà de l'autre bord du mot.
+ */
 export function cursorRange(p: Project, i: number, edge: "start" | "end", bounds: Bounds[] = keptBounds(p)): { lo: number; hi: number } {
-  const w = p.words;
   const b = bounds[i]!;
   if (edge === "start") {
-    const prev = w[i - 1];
-    const lo = !prev ? 0 : prev.cut ? prev.end : bounds[i - 1]!.end;
+    const k = prevKept(p, i);
+    const lo = k < 0 ? 0 : bounds[k]!.end;
     return { lo, hi: Math.max(lo, b.end - MIN_WORD) };
   }
-  const next = w[i + 1];
-  const hi = !next ? p.duration : next.cut ? next.start : bounds[i + 1]!.start;
+  const k = nextKept(p, i);
+  const hi = k < 0 ? p.duration : bounds[k]!.start;
   return { lo: Math.min(hi, b.start + MIN_WORD), hi };
 }
 
