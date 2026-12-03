@@ -52,9 +52,9 @@ export function Document({ project, cuts, time, selected, filter, showDeleted, o
   const activeRef = useRef<HTMLSpanElement>(null);
   const box = useRef<HTMLDivElement>(null);
 
-  // Dans « Toutes », seuls les blancs qui retirent au moins 0,3 s : les autres encombrent. « Blancs » montre tout.
+  // Tout passage retiré a son marqueur ; un blanc gardé n'apparaît que dans « Blancs ».
   const visible = (c: Cut) =>
-    (filter === "all" && c.active && (c.kind !== "pause" || c.end - c.start >= 0.3)) || (filter === "claude" && c.by === "claude") || (filter === "pause" && c.kind === "pause");
+    (filter === "all" && c.active) || (filter === "claude" && c.by === "claude") || (filter === "pause" && c.kind === "pause");
 
   // Suite d'éléments dans l'ordre : mots, coupes de mots, blancs. Texte coupé affiché : chaque mot coupé
   // reste un mot (barré), qu'on peut sélectionner et remettre en partie, suivi d'une petite étiquette ;

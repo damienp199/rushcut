@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { envelope, refineWordBoundaries, silencesFromSpeech } from "../core/cuts";
+import { frames, refineEdges } from "../core/raccord";
 import { Project, type Silence, type Word } from "../core/project";
 import { alignWords } from "./align";
 import { recoverGaps } from "./recover";
@@ -55,6 +56,9 @@ export async function prepare(source: string, opts: PrepareOptions): Promise<Pro
   } catch (err) {
     console.error("Récupération des trous impossible :", err);
   }
+
+  step("Raccords");
+  refineEdges(allWords, frames(readPcm16(wav), 16000));
 
   const project = Project.parse({
     version: 2,

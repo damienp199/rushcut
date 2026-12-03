@@ -1,3 +1,5 @@
+import { readPcm16 } from "./engine/prepare";
+import { frames, refineEdges } from "./core/raccord";
 import { resolve } from "node:path";
 import { autoEdit } from "./engine/autoedit";
 import { enhance } from "./engine/enhance";
@@ -51,6 +53,18 @@ if (command === "prepare") {
   refineWordBoundaries(p.words, p.silences);
   saveProject(p);
   console.log(`${p.words.length} mots recalés`);
+} else if (command === "raccord") {
+  // Rattrape les bords de mots mangés par l'alignement (core/raccord.ts) sur un projet existant ;
+  // les frontières réglées à la main restent à leur place.
+  const p = loadProject(source);
+  const before = p.words.map((w) => ({ start: w.start, end: w.end }));
+  const moved = refineEdges(p.words, frames(readPcm16(join(projectDir(source), "audio.wav")), 16000));
+  p.words.forEach((w, i) => {
+    if (w.startOffset) w.startOffset -= Math.round((w.start - before[i]!.start) * 1000);
+    if (w.endOffset) w.endOffset -= Math.round((w.end - before[i]!.end) * 1000);
+  });
+  saveProject(p);
+  console.log(`${moved} bords de mots rattrapés`);
 } else if (command === "auto") {
   const r = await autoEdit(loadProject(source));
   console.log(`${r.breaks} coupures de sous-titres, ${r.cuts} mots coupés, ${r.keptPauses} pauses gardées, accroche : « ${r.hook} »\n${r.notes}`);
