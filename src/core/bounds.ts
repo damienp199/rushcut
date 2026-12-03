@@ -129,33 +129,3 @@ export function removedRanges(p: Project): Bounds[] {
   if (cursor < p.duration) out.push({ start: cursor, end: p.duration });
   return out;
 }
-
-/**
- * Air disponible autour d'un raccord (s) : le silence réel après la voix de i et avant celle de k. Deux mots
- * voisins partagent le même blanc ; séparés par des mots retirés, chacun a le sien.
- */
-export function blankRoom(p: Project, i: number, k: number) {
-  const w = p.words;
-  if (k === i + 1) {
-    const gap = Math.max(0, w[k]!.start - w[i]!.end);
-    return { after: gap, before: gap, shared: gap };
-  }
-  return { after: Math.max(0, w[i + 1]!.start - w[i]!.end), before: Math.max(0, w[k]!.start - w[k - 1]!.end), shared: Infinity };
-}
-
-/**
- * Donne au blanc entre i et k la durée t (s) : l'air est pris de part et d'autre, dans le silence réel.
- * t = 0 retire le blanc. Remplace un éventuel « blanc gardé ».
- */
-export function setBlank(p: Project, i: number, k: number, t: number): void {
-  delete p.words[i]!.hold;
-  const auto = autoBounds(p);
-  const r = blankRoom(p, i, k);
-  const total = Math.max(0, Math.min(t, r.shared, r.after + r.before));
-  let a = Math.min(r.after, total / 2);
-  const b = Math.min(r.before, total - a);
-  a = Math.min(r.after, total - b);
-  p.words[i]!.endOffset = Math.round((p.words[i]!.end + a - auto[i]!.end) * 1000);
-  p.words[k]!.startOffset = Math.round((p.words[k]!.start - b - auto[k]!.start) * 1000);
-}
-

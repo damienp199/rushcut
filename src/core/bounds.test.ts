@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { autoBounds, cursorRange, keptBounds, setBlank } from "./bounds";
+import { autoBounds, cursorRange, keptBounds } from "./bounds";
 import { parseProject } from "./project";
 
 const project = () =>
@@ -49,28 +49,6 @@ describe("frontières des mots", () => {
     const p = project();
     p.words[2]!.startOffset = 400;
     expect(keptBounds(p)[2]!.start).toBeCloseTo(2.05);
-  });
-});
-
-describe("blancs", () => {
-  it("insère un blanc pris dans le silence réel, puis le retire", () => {
-    const p = project();
-    // « automatiser. » 1,7–2,8 et « Des » 3,6–3,9 : 0,8 s de silence, 0,3 s gardés par défaut.
-    setBlank(p, 2, 3, 0.5);
-    let b = keptBounds(p);
-    expect(b[3]!.start - b[2]!.end).toBeCloseTo(0.3, 2); // un seul blanc partagé : il reste coupé au milieu
-    expect(b[2]!.end - 2.8 + (3.6 - b[3]!.start)).toBeCloseTo(0.5, 2);
-    setBlank(p, 2, 3, 0);
-    b = keptBounds(p);
-    expect(b[2]!.end).toBeCloseTo(2.8, 2);
-    expect(b[3]!.start).toBeCloseTo(3.6, 2);
-  });
-
-  it("ne prend jamais plus que le silence disponible", () => {
-    const p = project();
-    setBlank(p, 2, 3, 5);
-    const b = keptBounds(p);
-    expect(b[2]!.end).toBeCloseTo(b[3]!.start, 2); // tout le silence, sans voix d'un autre mot
   });
 });
 

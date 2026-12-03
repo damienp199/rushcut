@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { autoBounds, blankRoom, cursorRange, keptBounds, setBlank } from "../core/bounds";
+import { useEffect, useRef, useState } from "react";
+import { cursorRange, keptBounds } from "../core/bounds";
 import type { Cut } from "../core/cutlist";
 import type { Project } from "../core/project";
 import { secs } from "./Document";
@@ -37,11 +37,7 @@ const UNDO = ["M3 12a9 9 0 1 0 3-6.7L3 8", "M3 3v5h5"];
 const LOOP = ["m17 2 4 4-4 4", "M3 11v-1a4 4 0 0 1 4-4h14", "m7 22-4-4 4-4", "M21 13v1a4 4 0 0 1-4 4H3"];
 
 const fmtMs = (v: number) => (v === 0 ? "±0 ms" : `${v > 0 ? "+" : "−"}${Math.abs(Math.round(v))} ms`);
-const UNFOLD = ["M16 12h6", "M8 12H2", "M12 2v2", "M12 8v2", "M12 14v2", "M12 20v2", "m19 15 3-3-3-3", "m5 9-3 3 3 3"];
-const FOLD = ["M2 12h6", "M22 12h-6", "M12 2v2", "M12 8v2", "M12 14v2", "M12 20v2", "m19 9-3 3 3 3", "m5 15 3-3-3-3"];
 
-/** Durée d'un blanc inséré (s). */
-const NEW_BLANK = 0.15;
 /** En dessous, l'air entre deux mots n'est pas montré comme un blanc (s). */
 const MIN_BLANK = 0.06;
 
@@ -59,8 +55,9 @@ interface Join {
 
 /**
  * La bande du bas : l'audio de la sélection, tel qu'il se joue. Des briques bout à bout : la voix de chaque mot
- * gardé, et les blancs entre eux. Un raccord (entre deux mots) se décale d'un geste, des deux côtés à la fois ;
- * on y insère un blanc. Un blanc s'allonge, se raccourcit ou se supprime.
+ * gardé, et les blancs entre eux. Chaque frontière a la même poignée : un raccord (entre deux mots) se décale
+ * des deux côtés à la fois, un bord de blanc déplace la fin du mot d'avant ou le début du mot d'après
+ * (− / +, ou glisser). Un blanc se supprime ; on ne l'allonge pas.
  */
 export function Cadrage(props: Props) {
   const { project, target, update, loop, onToggleLoop, rate, onRate } = props;
@@ -118,8 +115,6 @@ export function Cadrage(props: Props) {
   })();
   const [picked, setPicked] = useState<string | null>(defaultPair);
   useEffect(() => setPicked(defaultPair), [defaultPair]);
-  const pickedJoin = joins.find((j) => pairKey(j.i, j.k) === picked);
-  const pickedBlank = bricks.find((b): b is Extract<Brick, { kind: "blank" }> => b.kind === "blank" && pairKey(b.i, b.k) === picked);
 
   const roll = (j: Join, ms: number) =>
     update((p) => {
@@ -131,8 +126,44 @@ export function Cadrage(props: Props) {
       p.words[j.k]!.startOffset += Math.round(d * 1000);
       return p;
     });
-  const blank = (i: number, k: number, t: number) => update((p) => (setBlank(p, i, k, t), p));
-  const canInsert = pickedJoin ? (() => { const r = blankRoom(project, pickedJoin.i, pickedJoin.k); return Math.min(r.shared, r.after + r.before) > 0.03; })() : false;
+  // Bord d'un blanc : l'allonger (ms > 0) ou le raccourcir de ce côté ; au-delà de zéro, on entre dans le mot.
+  const grow = (b: Extract<Brick, { kind: "blank" }>, side: "left" | "right", ms: number) =>
+    update((p) => {
+      delete p.words[b.i]!.hold;
+      const kb = keptBounds(p);
+      if (side === "left") {
+        const r = cursorRange(p, b.i, "end");
+        const t = Math.min(r.hi, Math.max(r.lo, kb[b.i]!.end + ms / 1000));
+        p.words[b.i]!.endOffset += Math.round((t - kb[b.i]!.end) * 1000);
+      } else {
+        const r = cursorRange(p, b.k, "start");
+        const t = Math.min(r.hi, Math.max(r.lo, kb[b.k]!.start - ms / 1000));
+        p.words[b.k]!.startOffset += Math.round((t - kb[b.k]!.start) * 1000);
+      }
+      return p;
+    });
+
+  // Bord d'un blanc : une frontière, déplacée comme un raccord (+ = plus tard).
+  const moveEdge = (b: Extract<Brick, { kind: "blank" }>, side: "left" | "right", ms: number) => grow(b, side, side === "left" ? ms : -ms);
+
+  // Glisser une poignée : raccord (les deux côtés ensemble) ou bord de blanc (allonge vers où l'on tire).
+  const lane = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ x: number; applied: number; apply(ms: number): void } | null>(null);
+  const startDrag = (key: string, apply: (ms: number) => void) => (e: React.PointerEvent) => {
+    setPicked(key);
+    e.currentTarget.setPointerCapture(e.pointerId);
+    drag.current = { x: e.clientX, applied: 0, apply };
+  };
+  const onDrag = (e: React.PointerEvent) => {
+    const d = drag.current;
+    const el = lane.current;
+    if (!d || !el) return;
+    const ms = Math.round((((e.clientX - d.x) / el.getBoundingClientRect().width) * total * 1000) / 5) * 5;
+    if (ms === d.applied) return;
+    d.apply(ms - d.applied);
+    d.applied = ms;
+  };
+  const endDrag = () => (drag.current = null);
 
   // Forme d'onde de la portion source qui couvre les briques.
   const srcFrom = Math.min(...bricks.map((b) => (b.kind === "word" ? b.from : b.parts[0][0])));
@@ -167,8 +198,6 @@ export function Cadrage(props: Props) {
   })();
 
   const inSel = (i: number) => (sel ? i >= sel[0] && i <= sel[1] : false);
-  const pillAt = pickedJoin ? pickedJoin.out : pickedBlank ? pickedBlank.out + pickedBlank.dur / 2 : null;
-  const jb = pickedJoin ? bounds[pickedJoin.i]!.end - (autoBounds(project)[pickedJoin.i]!.end) : 0;
 
   return (
     <section aria-label="Audio" className="flex shrink-0 flex-col gap-2.5 border-t border-line bg-sunken px-4 pt-3 pb-4">
@@ -202,7 +231,7 @@ export function Cadrage(props: Props) {
       </div>
 
       <div className="relative h-[200px] rounded-md border border-line bg-bg px-3">
-        <div className="relative h-full">
+        <div ref={lane} className="relative h-full">
           {bricks.map((b) =>
             b.kind === "word" ? (
               <div key={`w${b.i}`} className="absolute top-10 h-[110px]" style={{ left: pct(b.out), width: pct(b.to - b.from) }}>
@@ -214,66 +243,68 @@ export function Cadrage(props: Props) {
                 <div className={`absolute top-[116px] w-full truncate text-center text-xs ${inSel(b.i) ? "font-semibold text-ink" : "text-muted"}`}>{words[b.i]!.text.trim() || "≈"}</div>
               </div>
             ) : (
-              <button
+              <div
                 key={`b${b.i}`}
-                className={`absolute top-10 flex h-[110px] items-center justify-center border-y border-dashed overflow-hidden ${picked === pairKey(b.i, b.k) ? "border-accent bg-accent-soft" : "border-faint bg-transparent"}`}
+                className="absolute top-10 flex h-[110px] items-center justify-center overflow-hidden border-y border-dashed border-faint"
                 style={{ left: pct(b.out), width: pct(b.dur) }}
-                onClick={() => setPicked(pairKey(b.i, b.k))}
-                aria-label={`Blanc de ${secs(b.dur)}`}
                 title={`Blanc · ${secs(b.dur)}`}
               >
                 <span className="absolute inset-x-0.5 top-1/2 h-0.5 bg-line" />
                 {b.dur / total >= 0.05 && <span className="relative px-0.5 text-[10px] whitespace-nowrap tabular-nums text-faint">{secs(b.dur)}</span>}
-              </button>
+              </div>
             ),
           )}
           {joins.map((j) => (
             <button
               key={`j${j.i}`}
-              className="group absolute top-8 z-[2] h-[126px] w-3.5 -translate-x-1/2 cursor-pointer"
+              className="group absolute top-8 z-[2] h-[126px] w-3.5 -translate-x-1/2 cursor-ew-resize"
               style={{ left: pct(j.out) }}
-              onClick={() => setPicked(pairKey(j.i, j.k))}
+              onPointerDown={startDrag(pairKey(j.i, j.k), (ms) => roll(j, ms))}
+              onPointerMove={onDrag}
+              onPointerUp={endDrag}
+              onKeyDown={(e) => {
+                if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  roll(j, (e.key === "ArrowRight" ? 1 : -1) * (e.shiftKey ? 33 : 10));
+                }
+              }}
               aria-label={`Raccord entre « ${words[j.i]!.text.trim()} » et « ${words[j.k]!.text.trim()} »`}
-              title="Raccord"
+              title={`Raccord · ${fmtMs(words[j.i]!.endOffset)}`}
             >
               <span className={`absolute inset-y-0 left-1/2 w-[2px] -translate-x-1/2 bg-info ${picked === pairKey(j.i, j.k) ? "" : "opacity-35 group-hover:opacity-70"}`} />
             </button>
           ))}
+          {bricks.map((b) =>
+            b.kind !== "blank"
+              ? null
+              : (["left", "right"] as const).map((side) => {
+                  const key = `${pairKey(b.i, b.k)}${side === "left" ? "<" : ">"}`;
+                  const on = picked === key;
+                  return (
+                    <button
+                      key={key}
+                      className="group absolute top-8 z-[3] h-[126px] w-3.5 -translate-x-1/2 cursor-ew-resize"
+                      style={{ left: pct(side === "left" ? b.out : b.out + b.dur) }}
+                      onPointerDown={startDrag(key, (ms) => moveEdge(b, side, ms))}
+                      onPointerMove={onDrag}
+                      onPointerUp={endDrag}
+                      onKeyDown={(e) => {
+                        if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          moveEdge(b, side, (e.key === "ArrowRight" ? 1 : -1) * (e.shiftKey ? 33 : 10));
+                        }
+                      }}
+                      aria-label={side === "left" ? `Fin de « ${words[b.i]!.text.trim()} »` : `Début de « ${words[b.k]!.text.trim()} »`}
+                      title={`${side === "left" ? "Fin" : "Début"} · ${fmtMs(side === "left" ? words[b.i]!.endOffset : words[b.k]!.startOffset)}`}
+                    >
+                      <span className={`absolute inset-y-0 left-1/2 w-[2px] -translate-x-1/2 bg-info ${on ? "" : "opacity-35 group-hover:opacity-70"}`} />
+                    </button>
+                  );
+                }),
+          )}
           {playhead !== null && <div className="pointer-events-none absolute top-0 bottom-0 z-[15] w-[2px] -translate-x-1/2 bg-ink" style={{ left: pct(playhead) }} />}
-          {pillAt !== null && (
-            <div className="absolute top-1.5 z-20 flex h-[24px] -translate-x-1/2 items-center overflow-hidden rounded-md bg-info text-[11px] font-semibold text-white tabular-nums" style={{ left: pct(pillAt) }}>
-              <button className="h-6 min-w-[26px] text-[13px] hover:bg-white/20" aria-label="10 ms plus tôt" title={pickedJoin ? "Raccord 10 ms plus tôt (Maj : une image)" : "10 ms plus court"} onClick={(e) => (pickedJoin ? roll(pickedJoin, -(e.shiftKey ? 33 : 10)) : pickedBlank && blank(pickedBlank.i, pickedBlank.k, pickedBlank.dur - (e.shiftKey ? 0.033 : 0.01)))}>
-                −
-              </button>
-              <span className="px-1">{pickedJoin ? fmtMs(jb * 1000) : pickedBlank ? `blanc ${secs(pickedBlank.dur)}` : ""}</span>
-              <button className="h-6 min-w-[26px] text-[13px] hover:bg-white/20" aria-label="10 ms plus tard" title={pickedJoin ? "Raccord 10 ms plus tard (Maj : une image)" : "10 ms plus long"} onClick={(e) => (pickedJoin ? roll(pickedJoin, e.shiftKey ? 33 : 10) : pickedBlank && blank(pickedBlank.i, pickedBlank.k, pickedBlank.dur + (e.shiftKey ? 0.033 : 0.01)))}>
-                +
-              </button>
-            </div>
-          )}
-          {pickedJoin && (
-            <button
-              className="absolute top-[174px] z-20 flex h-6 w-7 -translate-x-1/2 items-center justify-center rounded-md border border-dashed border-faint bg-bg text-muted hover:border-accent hover:text-accent disabled:opacity-40"
-              style={{ left: pct(pickedJoin.out) }}
-              disabled={!canInsert}
-              onClick={() => blank(pickedJoin.i, pickedJoin.k, NEW_BLANK)}
-              aria-label="Insérer un blanc"
-              title={canInsert ? "Insérer un blanc" : "Pas de silence ici"}
-            >
-              <Icon d={UNFOLD} size={14} />
-            </button>
-          )}
-          {pickedBlank && (
-            <button
-              className="absolute top-[174px] z-20 flex h-6 w-7 -translate-x-1/2 items-center justify-center rounded-md border border-dashed border-faint bg-bg text-muted hover:border-accent hover:text-accent"
-              style={{ left: pct(pickedBlank.out + pickedBlank.dur / 2) }}
-              onClick={() => blank(pickedBlank.i, pickedBlank.k, 0)}
-              aria-label="Supprimer le blanc"
-              title="Supprimer le blanc"
-            >
-              <Icon d={FOLD} size={14} />
-            </button>
-          )}
         </div>
       </div>
     </section>
