@@ -1,6 +1,6 @@
 import type { Cut } from "../core/cutlist";
 import type { Project } from "../core/project";
-import { kindLabel, type CutFilter } from "./Document";
+import type { CutFilter } from "./Document";
 
 interface Props {
   project: Project;
@@ -9,8 +9,8 @@ interface Props {
   cut: Cut | null;
   onRemove(): void;
   onRestore(range: [number, number]): void;
-  onAccept(cut: Cut): void;
-  onHold(cut: Cut, hold: boolean): void;
+  /** Remettre un blanc retiré. */
+  onRestorePause(cut: Cut): void;
   onToggleEmphasis(): void;
   onToggleBreak(): void;
   /** ✎ : corriger le texte de la sélection, sur place dans le transcript. */
@@ -20,8 +20,6 @@ interface Props {
   counts: Record<CutFilter, number>;
   showDeleted: boolean;
   onShowDeleted(v: boolean): void;
-  suggestions: number;
-  onAcceptAll(): void;
 }
 
 const Kbd = ({ children }: { children: React.ReactNode }) => (
@@ -36,7 +34,6 @@ const Icon = ({ d, w = 1.75 }: { d: string[]; w?: number }) => (
 );
 const TRASH = ["M3 6h18", "M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6", "M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"];
 const UNDO = ["M3 12a9 9 0 1 0 3-6.7L3 8", "M3 3v5h5"];
-const KEEP = ["M8 3H5a2 2 0 0 0-2 2v3", "M21 8V5a2 2 0 0 0-2-2h-3", "M3 16v3a2 2 0 0 0 2 2h3", "M16 21h3a2 2 0 0 0 2-2v-3"];
 const BOLD = ["M6 12h9a4 4 0 0 1 0 8H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h7a4 4 0 0 1 0 8"];
 const RETURN = ["M9 10 4 15l5 5", "M20 4v7a4 4 0 0 1-4 4H4"];
 const PEN = ["M12 20h9", "M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"];
@@ -44,7 +41,8 @@ const STRIKE = ["M16 4H9a3 3 0 0 0-2.83 4", "M14 12a4 4 0 0 1 0 8H6", "M4 12h16"
 
 /**
  * Barre d'outils au-dessus du texte, comme dans un traitement de texte : on sélectionne, puis on applique.
- * À gauche, ce qu'on fait à la sélection (retirer / remettre, mot clé, fin de sous-titre, corriger) ;
+ * À gauche, ce qu'on fait à la sélection (retirer / remettre, même geste pour tout ; mot clé ; fin de
+ * sous-titre ; corriger) ;
  * à droite, ce qu'on affiche (filtres des passages retirés, texte retiré).
  */
 export function TextToolbar(props: Props) {
@@ -76,20 +74,6 @@ export function TextToolbar(props: Props) {
         </span>
       </button>
     );
-  else if (cut?.suggested)
-    main = (
-      <span className="flex items-center gap-2">
-        <button className="btn h-[30px] border-info bg-info-soft font-semibold" onClick={() => props.onAccept(cut)}>
-          Accepter
-        </button>
-        <button className="btn h-[30px]" onClick={() => cut.words && props.onRestore(cut.words)}>
-          Refuser
-        </button>
-        <span className="text-info" title={cut.reason || undefined}>
-          {kindLabel(cut.kind)}
-        </span>
-      </span>
-    );
   else if (sel && allCut) {
     const whole = cut?.words && (cut.words[0] !== sel[0] || cut.words[1] !== sel[1]) ? cut.words : null;
     const count = sel[1] - sel[0] + 1;
@@ -108,9 +92,9 @@ export function TextToolbar(props: Props) {
     );
   } else if (cut?.kind === "pause")
     main = (
-      <button className="btn h-[30px] min-w-[120px] bg-bg font-semibold" onClick={() => props.onHold(cut, cut.active)}>
-        <Icon d={cut.active ? KEEP : TRASH} />
-        {cut.active ? "Garder ce blanc" : "Retirer ce blanc"}
+      <button className="btn h-[30px] min-w-[120px] bg-bg font-semibold" onClick={() => props.onRestorePause(cut)}>
+        <Icon d={UNDO} />
+        Remettre
       </button>
     );
   else if (cut?.words)
@@ -141,11 +125,6 @@ export function TextToolbar(props: Props) {
         </>
       )}
       <span className="ml-auto flex items-center gap-2">
-        {props.suggestions > 0 && (
-          <button className="btn h-[30px]" onClick={props.onAcceptAll} title="Accepter toutes les suggestions de Claude">
-            Accepter · {props.suggestions}
-          </button>
-        )}
         <span className="segs" role="group" aria-label="Passages retirés">
           {(
             [

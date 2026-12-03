@@ -54,7 +54,7 @@ export function Document({ project, cuts, time, selected, filter, showDeleted, o
 
   // Dans « Toutes », seuls les blancs qui retirent au moins 0,3 s : les autres encombrent. « Blancs » montre tout.
   const visible = (c: Cut) =>
-    (filter === "all" && c.active && (c.kind !== "pause" || c.end - c.start >= 0.3)) || (filter === "claude" && c.by === "claude") || (filter === "pause" && c.kind === "pause");
+    (filter === "all" && (c.kind !== "pause" || c.end - c.start >= 0.3)) || (filter === "claude" && c.by === "claude") || (filter === "pause" && c.kind === "pause");
 
   // Suite d'éléments dans l'ordre : mots, coupes de mots, blancs. Texte coupé affiché : chaque mot coupé
   // reste un mot (barré), qu'on peut sélectionner et remettre en partie, suivi d'une petite étiquette ;
@@ -99,16 +99,14 @@ export function Document({ project, cuts, time, selected, filter, showDeleted, o
           if (it.type === "cut") {
             const c = it.cut;
             if (!visible(c)) return null;
-            if (it.tag && !c.active) return null;
             const dur = c.end - c.start;
             return (
               <button
                 key={`cut-${c.key}`}
                 className="chip"
-                data-suggested={c.suggested}
-                data-inactive={!c.active}
+                data-ai={c.by === "claude"}
                 aria-current={selected === c.key}
-                aria-label={`${kindLabel(c.kind)}, ${secs(Math.max(0, dur))}${c.suggested ? ", suggestion de Claude" : ""}${c.active ? "" : ", gardé"}`}
+                aria-label={`${kindLabel(c.kind)}, ${secs(Math.max(0, dur))}${c.by === "claude" ? ", par Claude" : ""}`}
                 title={c.reason || undefined}
                 onClick={() => onSelectCut(c.key)}
               >
@@ -119,7 +117,7 @@ export function Document({ project, cuts, time, selected, filter, showDeleted, o
                 )}
                 <span>
                   {c.kind === "pause" ? "" : `${kindLabel(c.kind)} · `}
-                  {c.active ? secs(Math.max(0, dur)) : "gardé"}
+                  {secs(Math.max(0, dur))}
                 </span>
               </button>
             );
@@ -130,7 +128,7 @@ export function Document({ project, cuts, time, selected, filter, showDeleted, o
           const lastInSel = inSel && i === sel![1];
           // Mot coupé affiché : barré, bleu-vert si c'est une suggestion de Claude, fond léger si sa coupe est sélectionnée.
           const cutCls = it.cut
-            ? `line-through ${it.cut.suggested ? "text-info" : "text-muted"} ${selected === it.cut.key ? "bg-accent-soft" : ""}`
+            ? `line-through ${it.cut.by === "claude" ? "text-info" : "text-muted"} ${selected === it.cut.key ? "bg-accent-soft" : ""}`
             : "";
           const label = w.recovered && !w.text.trim() ? `≈ ${secs(w.end - w.start)}` : w.text.trim();
           return (

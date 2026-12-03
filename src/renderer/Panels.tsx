@@ -96,7 +96,6 @@ export function Minimap({ duration, cuts, time, selected, onSelect }: { duration
   return (
     <div aria-label="Vue d'ensemble des passages retirés" className="relative mx-4 mb-3 h-7 shrink-0 overflow-hidden rounded-[4px] border border-line bg-sunken">
       {cuts
-        .filter((c) => c.active)
         .map((c) => (
           <button
             key={c.key}
@@ -106,7 +105,7 @@ export function Minimap({ duration, cuts, time, selected, onSelect }: { duration
             style={{
               left: pct(c.start),
               width: pct(Math.max(0, c.end - c.start)),
-              background: c.key === selected ? "var(--accent)" : c.suggested ? "var(--info)" : "var(--text-faint)",
+              background: c.key === selected ? "var(--accent)" : c.by === "claude" ? "var(--info)" : "var(--text-faint)",
             }}
           />
         ))}

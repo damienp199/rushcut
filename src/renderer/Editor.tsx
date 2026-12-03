@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { keptBounds } from "../core/bounds";
+import { keepPauseAfter, keptBounds } from "../core/bounds";
 import { cutList, type Cut } from "../core/cutlist";
 import { correctText } from "../core/editing";
 import { isEnhanced, playbackSource, type Project } from "../core/project";
@@ -240,45 +240,22 @@ export function Editor({ initial, title, listOpen, onToggleList, onRendered }: P
     setSel(s);
     setSelected(null);
   };
+  // Retirer / remettre : le même geste quelle que soit l'origine. Un passage retiré par l'IA le reste (couleur).
   const remove = () => {
     if (!sel) return;
     const [a, b] = sel;
     update((p) => {
-      for (const w of p.words.slice(a, b + 1)) {
-        if (w.cut) continue;
-        w.cut = true;
-        delete w.cutType;
-        delete w.cutReason;
-        w.accepted = false;
-      }
+      for (const w of p.words.slice(a, b + 1)) w.cut = true;
       return p;
     });
   };
   const restore = ([a, b]: [number, number]) =>
     update((p) => {
-      for (let i = a; i <= b; i++) {
-        const w = p.words[i]!;
-        w.cut = false;
-        delete w.cutType;
-        delete w.cutReason;
-        w.accepted = false;
-      }
+      for (let i = a; i <= b; i++) p.words[i]!.cut = false;
       return p;
     });
-  const accept = (c: Cut) =>
-    update((p) => {
-      if (c.words) for (let i = c.words[0]; i <= c.words[1]; i++) p.words[i]!.accepted = true;
-      return p;
-    });
-  const hold = (c: Cut, on: boolean) =>
-    update((p) => {
-      const w = p.words[c.left];
-      if (w) {
-        if (on) w.hold = "user";
-        else delete w.hold;
-      }
-      return p;
-    });
+  // Remettre un blanc : la fin du mot d'avant est poussée jusqu'au mot suivant.
+  const restorePause = (c: Cut) => update((p) => (keepPauseAfter(p, c.left), p));
 
   // Mot clé (⌘B) et fin de sous-titre (Entrée) sur les mots gardés de la sélection.
   const toggleEmphasis = () => {
@@ -315,17 +292,11 @@ export function Editor({ initial, title, listOpen, onToggleList, onRendered }: P
 
   const total = outputDuration(segs);
   const removed = project.duration - total;
-  const suggestions = cuts.filter((c) => c.suggested);
   const counts = {
-    all: cuts.filter((c) => c.active).length,
+    all: cuts.filter((c) => c.kind !== "pause" || c.end - c.start >= 0.3).length,
     claude: cuts.filter((c) => c.by === "claude").length,
     pause: cuts.filter((c) => c.kind === "pause").length,
   };
-  const acceptAll = () =>
-    update((p) => {
-      for (const c of suggestions) if (c.words) for (let i = c.words[0]; i <= c.words[1]; i++) p.words[i]!.accepted = true;
-      return p;
-    });
 
   return (
     <div className="flex h-full flex-col">
@@ -387,8 +358,7 @@ export function Editor({ initial, title, listOpen, onToggleList, onRendered }: P
                 cut={cut}
                 onRemove={remove}
                 onRestore={restore}
-                onAccept={accept}
-                onHold={hold}
+                onRestorePause={restorePause}
                 onToggleEmphasis={toggleEmphasis}
                 onToggleBreak={toggleBreak}
                 onEditing={setEditing}
@@ -397,8 +367,6 @@ export function Editor({ initial, title, listOpen, onToggleList, onRendered }: P
                 counts={counts}
                 showDeleted={showDeleted}
                 onShowDeleted={setShowDeleted}
-                suggestions={suggestions.length}
-                onAcceptAll={acceptAll}
               />
               <Document
                 project={project}

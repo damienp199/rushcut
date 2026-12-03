@@ -62,11 +62,12 @@ describe("migration du format v1", () => {
       adjust: { w2: { start: -20, end: 30 } },
     });
     expect(p.version).toBe(2);
-    expect(p.words.map((w) => [w.startOffset, w.endOffset, w.hold])).toEqual([
-      [100, 0, "claude"],
-      [0, -70, undefined],
-      [0, 0, undefined],
-      [30, 0, undefined],
+    // Blanc gardé après « a » : sa fin est poussée jusqu'au début de « b ».
+    expect(p.words.map((w) => [w.startOffset, w.endOffset])).toEqual([
+      [100, 880],
+      [0, -70],
+      [0, 0],
+      [30, 0],
     ]);
   });
 });

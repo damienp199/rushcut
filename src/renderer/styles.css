@@ -116,7 +116,7 @@ body {
 /* Marqueurs de coupe dans le document */
 .chip { font: inherit; font-size: 12px; font-weight: 500; display: inline-flex; align-items: center; gap: 4px; padding: 0 6px; margin: 0 2px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg-sunken); color: var(--text-muted); cursor: pointer; vertical-align: 2px; line-height: 20px; max-width: 100%; }
 .chip:hover { background: var(--hover); color: var(--text); }
-.chip[data-suggested="true"] { border-style: dashed; border-color: var(--info); color: var(--info); background: var(--info-soft); }
+.chip[data-ai="true"] { border-style: dashed; border-color: var(--info); color: var(--info); background: var(--info-soft); }
 .chip[data-inactive="true"] { border-style: dotted; background: transparent; }
 .chip[aria-current="true"] { outline: 2px solid rgba(231, 111, 81, 0.6); outline-offset: 1px; color: var(--text); }
 

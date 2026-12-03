@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { keepPauseAfter } from "./bounds";
 import { cutList } from "./cutlist";
 import { parseProject } from "./project";
 import { removedIntervals } from "./timeline";
@@ -24,9 +25,9 @@ const project = () =>
 describe("coupes-objets", () => {
   it("regroupe les mots retirés de même origine et liste les blancs entre mots gardés", () => {
     const cuts = cutList(project());
-    expect(cuts.map((c) => [c.key, c.kind, c.text, c.suggested, c.left, c.right])).toEqual([
-      ["w1", "tic", "euh en", true, 0, 3],
-      ["g3", "pause", "", false, 3, 4],
+    expect(cuts.map((c) => [c.key, c.kind, c.text, c.by, c.left, c.right])).toEqual([
+      ["w1", "tic", "euh en", "claude", 0, 3],
+      ["g3", "pause", "", "auto", 3, 4],
     ]);
     // Chaque mot gardé garde la moitié de l'air, prise dans son propre blanc.
     expect(cuts[0]!.start).toBeCloseTo(1.06);
@@ -44,10 +45,10 @@ describe("coupes-objets", () => {
     expect(w!.end).toBeCloseTo(1.77);
   });
 
-  it("un blanc gardé reste listé mais n'est pas retiré", () => {
+  it("remettre un blanc pousse la frontière : il n'est plus retiré", () => {
     const p = project();
-    p.words[3]!.hold = "user";
-    expect(cutList(p).find((c) => c.key === "g3")!.active).toBe(false);
+    keepPauseAfter(p, 3);
+    expect(cutList(p).find((c) => c.key === "g3")).toBeUndefined();
     expect(removedIntervals(p)).toHaveLength(2);
   });
 

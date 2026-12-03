@@ -125,7 +125,7 @@ async function transcribe(wav: string, dir: string, model: string, language: str
     .map((w, i, all) => {
       const start = Math.max(0, w.start - DTW_LATENCY);
       const next = all[i + 1]?.start ?? start + 0.5;
-      return { text: w.text, start, end: Math.min(next - 0.05, start + 1.2), cut: false, breakAfter: false, emphasis: false, recovered: false, accepted: false, startOffset: 0, endOffset: 0 };
+      return { text: w.text, start, end: Math.min(next - 0.05, start + 1.2), cut: false, breakAfter: false, emphasis: false, recovered: false, startOffset: 0, endOffset: 0 };
     })
     .map((w) => ({ ...w, end: Math.max(w.end, w.start + 0.08) }));
 }

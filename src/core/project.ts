@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { keepPauseAfter } from "./bounds";
 
 /** Un mot transcrit. Les temps sont en secondes dans la vidéo source. */
 export const Word = z.object({
@@ -19,16 +20,12 @@ export const Word = z.object({
    */
   recovered: z.boolean().default(false),
   cutReason: z.string().optional(),
-  /** Coupe de Claude validée par l'utilisateur : gardée telle quelle quand Claude repasse. */
-  accepted: z.boolean().default(false),
   /**
    * Frontières réglées à la main (ms), par rapport aux frontières automatiques (core/bounds.ts) ; positif = plus tard.
    * Tout ce qui est hors des frontières des mots gardés est retiré (son et image).
    */
   startOffset: z.number().default(0),
   endOffset: z.number().default(0),
-  /** Le blanc après ce mot est gardé entier (pause voulue) : par Claude, ou à la main. */
-  hold: z.enum(["claude", "user"]).optional(),
 });
 export type Word = z.infer<typeof Word>;
 
@@ -102,7 +99,12 @@ export const Project = z.object({
 export type Project = z.infer<typeof Project>;
 
 export function parseProject(json: unknown): Project {
-  return Project.parse(migrate(json));
+  const raw = migrate(json) as { words?: { hold?: unknown }[] };
+  // Ancien marqueur « blanc gardé » : devient une frontière poussée jusqu'au mot suivant.
+  const holds = (raw.words ?? []).flatMap((w, i) => (w?.hold ? [i] : []));
+  const p = Project.parse(raw);
+  for (const i of holds) keepPauseAfter(p, i);
+  return p;
 }
 
 /** Blanc à partir duquel l'ancien format (v1) le coupait par défaut (s). */
