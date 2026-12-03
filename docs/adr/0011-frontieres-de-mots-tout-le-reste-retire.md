@@ -10,4 +10,5 @@ Chaque mot a un début et une fin réglables ; tout ce qui est entre deux mots e
 
 - La précision des frontières devient critique : le raccord automatique (`core/raccord.ts`, à la préparation) prolonge, dans le blanc seulement et sur 200 ms au plus, la traîne du mot précédent et l'attaque du suivant (détection énergie + passages à zéro, à la Rabiner-Sambur), cale la coupe sur un passage à zéro et adapte le fondu. Il ne déplace pas une frontière réglée à la main, sauf de quelques ms.
 - Les trous sans mot transcrit (respirations, bredouillements, parole non confirmée par l'ADR-0007) sont désormais retirés : 11 à 21 s de plus par reel de Jonathan que l'ancien modèle.
+- Exception gardée volontairement : « Garder ce blanc » (`hold`) garde entier le blanc après un mot, et la passe Claude peut le défaire.
 - Un blanc est identifié par sa position (« après le mot i ») : à stabiliser si une correction de texte change le nombre de mots.

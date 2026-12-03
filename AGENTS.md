@@ -12,7 +12,7 @@ App Electron de montage vidéo simple : vidéo brute → coupes, sous-titres ani
 ## Règles
 
 - `projet.json` (schéma : `core/project.ts`, version 2 ; la v1 est migrée à la lecture) est la seule source de vérité du montage. Les temps `start`/`end` sont en secondes **source** ; `core/timeline.ts` calcule segments et temps de sortie.
-- Montage = frontières des mots (ADR-0011, `core/bounds.ts`) : tout ce qui est hors des frontières des mots gardés est retiré. Frontières automatiques = voix alignée + air selon la ponctuation ; réglages manuels = `startOffset` / `endOffset` (ms) ; `hold` garde entier le blanc après un mot. Une poignée va jusqu'à la suivante ; deux mots qui se touchent partagent leur frontière (`moveFrontier`). Un silence = une coupe entre deux poignées, automatique ou ajouté à la main (`cutSilence` / `closeSilence`) : jamais de durée ajoutée.
+- Montage = frontières des mots (ADR-0011, `core/bounds.ts`) : tout ce qui est hors des frontières des mots gardés est retiré. Frontières automatiques = voix alignée + air selon la ponctuation ; réglages manuels = `startOffset` / `endOffset` (ms) ; `hold` garde entier le blanc après un mot.
 - `core/` reste pur (pas de Node, pas d'Electron) : il est importé par l'interface, la composition Remotion et le moteur. Tests Vitest à côté (`*.test.ts`).
 - Le style des sous-titres vit dans `core/style.ts` + `video/Main.tsx` ; l'aperçu et le rendu utilisent le même composant : ne jamais dupliquer le style ailleurs.
 - La vidéo est servie à Remotion par `engine/media-server.ts` (http local, limité au dossier de travail).

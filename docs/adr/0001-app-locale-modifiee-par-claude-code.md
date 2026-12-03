@@ -5,3 +5,7 @@ Rushcut doit servir à Damien et à un client non développeur, qui le fera évo
 ## Considered Options
 
 - DaVinci Resolve comme écran de validation : rejeté, c'est un outil de monteur (timeline, pistes), alors que le besoin est « regarder, dire 2-3 corrections, valider ».
+
+## Consequences
+
+- À revoir : l'app doit pouvoir être livrée au client autonome, avec ses dépendances (whisper.cpp, ffmpeg, modèles, Python de l'alignement) embarquées ou téléchargées au premier lancement.
