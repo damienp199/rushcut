@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Project } from "../core/project";
 import type { VideoEntry } from "../engine/workspace";
 import { Editor } from "./Editor";
@@ -27,10 +27,16 @@ export function App() {
   }, [refresh]);
   useEffect(() => api.onPrepareStep(setStep), []);
 
+  // La vidéo et son projet changent ensemble : sinon l'éditeur s'ouvrirait sur le projet précédent.
+  // Seul le dernier clic compte (un chargement plus lent ne remplace pas un choix plus récent).
+  const latest = useRef<string | null>(null);
   const open = async (v: VideoEntry) => {
-    setSelected(v);
+    latest.current = v.id;
     setError(null);
-    setProject(await api.load(v.source));
+    const p = await api.load(v.source);
+    if (latest.current !== v.id) return;
+    setSelected(v);
+    setProject(p);
   };
 
   const prepare = async () => {
@@ -98,7 +104,7 @@ export function App() {
         )}
         {selected && project && (
           <Editor
-            key={selected.id}
+            key={project.source}
             initial={project}
             title={selected.name.split("/").pop() ?? ""}
             listOpen={listOpen}
