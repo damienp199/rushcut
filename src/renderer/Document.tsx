@@ -193,16 +193,24 @@ export function Document({ project, cuts, time, selected, filter, showDeleted, o
  * Regroupe les éléments rendus de la sélection dans UNE boîte (bordure et fond d'accent), comme les
  * marqueurs de coupe : on voit d'un coup d'œil ce qui est sélectionné. La boîte suit les retours à la ligne.
  */
-function groupSelection(nodes: React.ReactNode[], items: ({ type: "word"; i: number } | { type: "cut" })[], sel: [number, number] | null, edit: React.ReactNode) {
+function groupSelection(
+  nodes: React.ReactNode[],
+  items: ({ type: "word"; i: number } | { type: "cut"; cut: Cut; tag?: boolean })[],
+  sel: [number, number] | null,
+  edit: React.ReactNode,
+) {
   if (!sel) return nodes;
+  // Un marqueur qui remplace des mots retirés couvre ces mots : la sélection reste visible après « Retirer ».
+  const covers = (it: (typeof items)[number], i: number) =>
+    it.type === "word" ? it.i === i : !it.tag && !!it.cut.words && i >= it.cut.words[0] && i <= it.cut.words[1];
   const out: React.ReactNode[] = [];
   let box: React.ReactNode[] = [];
   let inside = false;
   items.forEach((it, k) => {
-    if (it.type === "word" && it.i === sel[0]) inside = true;
+    if (!inside && covers(it, sel[0])) inside = true;
     if (inside) box.push(nodes[k]);
     else out.push(nodes[k]);
-    if (it.type === "word" && it.i === sel[1] && inside) {
+    if (inside && covers(it, sel[1])) {
       inside = false;
       out.push(edit ?? <span key="selection" className="selbox">{box}</span>, " ");
       box = [];
