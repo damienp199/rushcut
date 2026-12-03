@@ -223,7 +223,7 @@ export function Cadrage(props: Props) {
                 title={`Blanc · ${secs(b.dur)}`}
               >
                 <span className="absolute inset-x-0.5 top-1/2 h-0.5 bg-line" />
-                {b.dur / total >= 0.04 && <span className="relative px-0.5 text-[10px] tabular-nums text-faint">{secs(b.dur)}</span>}
+                {b.dur / total >= 0.05 && <span className="relative px-0.5 text-[10px] whitespace-nowrap tabular-nums text-faint">{secs(b.dur)}</span>}
               </button>
             ),
           )}
