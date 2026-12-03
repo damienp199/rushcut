@@ -11,7 +11,7 @@ const Switch = ({ on, label, onChange }: { on: boolean; label: string; onChange(
   <button className="switch" role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)} />
 );
 
-/** Réglages de toute la vidéo, sous l'aperçu : accroche, zoom alterné, look. */
+/** Réglages de toute la vidéo, sous l'aperçu : accroche, sous-titres, zoom alterné, look. */
 export function VideoSettings({ project, update, enhancing }: { project: Project; update: Update; enhancing: boolean }) {
   const s = project.settings;
   const set = <K extends keyof Project["settings"]>(k: K, v: Project["settings"][K]) => update((p) => ({ ...p, settings: { ...p.settings, [k]: v } }));
@@ -30,6 +30,10 @@ export function VideoSettings({ project, update, enhancing }: { project: Project
           onKeyDown={(e) => e.stopPropagation()}
         />
       </label>
+      <div className="flex min-h-7 items-center gap-2">
+        <span className="flex-1 text-muted">Sous-titres</span>
+        <Switch on={s.captions} label="Sous-titres" onChange={(v) => set("captions", v)} />
+      </div>
       <div className="flex min-h-7 items-center gap-2">
         <span className="flex-1 text-muted">Zoom alterné</span>
         <Switch on={s.zoom} label="Zoom alterné" onChange={(v) => set("zoom", v)} />

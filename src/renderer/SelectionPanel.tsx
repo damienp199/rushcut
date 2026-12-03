@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { correctText } from "../core/editing";
 import type { Project } from "../core/project";
 import { captions, hasSemanticBreaks, type Segment } from "../core/timeline";
@@ -27,15 +27,16 @@ const Icon = ({ d }: { d: string[] }) => (
 );
 
 /**
- * Colonne de droite : la sélection côté texte. Le texte sélectionné (✎ corrige la transcription, le son ne
- * change pas), puis les sous-titres tels qu'ils passent à l'écran, en cartes : clic entre deux mots = nouvelle
- * carte, « + » = fusionner avec la suivante, clic sur un mot = le mettre en avant.
+ * Colonne de droite : la sélection côté texte, et rien d'autre. Le texte sélectionné (✎ corrige la
+ * transcription, le son ne change pas), puis ses sous-titres tels qu'ils passent à l'écran, en cartes (une carte
+ * à cheval sur la sélection est montrée entière) : clic entre deux mots = nouvelle carte, « + » = fusionner avec
+ * la suivante, clic sur un mot = le mettre en avant.
  */
 export function SelectionPanel({ project, segs, sel, time, update, onClear, onSeek }: Props) {
   return (
     <aside aria-label="Texte et sous-titres" className="flex w-[320px] shrink-0 flex-col gap-3.5 overflow-hidden border-l border-line bg-sunken p-4">
       {sel && <TextSection project={project} sel={sel} update={update} onClear={onClear} />}
-      <Captions project={project} segs={segs} sel={sel} time={time} update={update} onSeek={onSeek} first={!sel} />
+      {sel && project.settings.captions && <Captions project={project} segs={segs} sel={sel} time={time} update={update} onSeek={onSeek} />}
     </aside>
   );
 }
@@ -92,10 +93,9 @@ function TextSection({ project, sel, update, onClear }: { project: Project; sel:
   );
 }
 
-function Captions({ project, segs, sel, time, update, onSeek, first }: Omit<Props, "onClear"> & { first: boolean }) {
+function Captions({ project, segs, sel, update, onSeek }: Omit<Props, "onClear" | "sel" | "time"> & { sel: [number, number]; time: number }) {
   const caps = useMemo(() => captions(project, segs), [project, segs]);
   const semantic = hasSemanticBreaks(project);
-  const on = project.settings.captions;
 
   // Sans coupures de sens posées, les cartes viennent de la règle des N mots : on les fige avant la 1re retouche.
   const edit = (fn: (p: Project) => void) =>
@@ -105,36 +105,22 @@ function Captions({ project, segs, sel, time, update, onSeek, first }: Omit<Prop
       return p;
     });
 
-  const current = caps.findIndex((c) =>
-    sel ? c.words.some((w) => w.wordIndex >= sel[0] && w.wordIndex <= sel[1]) : time >= c.start && time <= c.end,
-  );
-  const currentRef = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    currentRef.current?.scrollIntoView({ block: "nearest" });
-  }, [current]);
+  // Cartes de la sélection ; si elle ne touche aucun mot gardé, aucune.
+  const shown = caps.map((c, ci) => ({ c, ci })).filter(({ c }) => c.words.some((w) => w.wordIndex >= sel[0] && w.wordIndex <= sel[1]));
+  if (shown.length === 0) return null;
 
   return (
-    <section className={`flex min-h-0 flex-1 flex-col gap-2.5 ${first ? "" : "border-t border-line pt-3.5"}`}>
-      <div className="flex items-center">
-        <span className="flex-1 font-semibold">Sous-titres</span>
-        <button
-          className="switch"
-          role="switch"
-          aria-checked={on}
-          aria-label="Sous-titres"
-          onClick={() => update((p) => ({ ...p, settings: { ...p.settings, captions: !on } }))}
-        />
-      </div>
-      {on && (
+    <section className="flex min-h-0 flex-1 flex-col gap-2.5 border-t border-line pt-3.5">
+      <span className="font-semibold">Sous-titres</span>
+      {(
         <div className="-mr-2 min-h-0 flex-1 overflow-y-auto pr-2">
           <div className="flex flex-wrap items-center gap-x-px gap-y-[5px]">
-            {caps.map((c, ci) => {
+            {shown.map(({ c, ci }) => {
               const last = c.words[c.words.length - 1]!.wordIndex;
               return (
                 <span key={c.words[0]!.wordIndex} className="contents">
                   <span
-                    ref={ci === current ? currentRef : undefined}
-                    className={`inline-flex flex-wrap items-center rounded-md border-2 bg-video px-1.5 py-1 text-xs font-extrabold text-white ${ci === current ? "border-accent" : "border-transparent"}`}
+                    className="inline-flex flex-wrap items-center rounded-md bg-video px-2 py-1.5 text-xs font-extrabold text-white"
                     onMouseEnter={() => onSeek(c.start)}
                   >
                     {c.words.map((w, k) => (
