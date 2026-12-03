@@ -1,5 +1,5 @@
 import type { Project } from "./project";
-import { cutIntervals } from "./cutlist";
+import { removedRanges } from "./bounds";
 
 export interface Interval {
   start: number;
@@ -24,14 +24,12 @@ const ZOOM_MIN_HOLD = 2.5;
 /** Un segment plus court ne déclenche jamais de changement de zoom. */
 const ZOOM_MIN_SEGMENT = 0.8;
 
-const MIN_KEEP = 0.12;
+/** Morceau gardé plus court : ignoré (un mot isolé dure au moins ça). */
+const MIN_KEEP = 0.03;
 
-/**
- * Passages retirés de la source : chaque coupe active (blanc moins l'air gardé, suite de mots coupés),
- * réglages manuels compris (core/cutlist.ts), fusionnés.
- */
+/** Passages retirés de la source : tout ce qui est hors des frontières des mots gardés (core/bounds.ts). */
 export function removedIntervals(p: Project): Interval[] {
-  return merge(cutIntervals(p).map(({ start, end }) => ({ start, end })));
+  return merge(removedRanges(p).filter((r) => r.end - r.start > 0.005));
 }
 
 export function merge(list: Interval[]): Interval[] {
@@ -231,16 +229,14 @@ export function timedCaptions(p: Project, segs: Segment[]): TimedCaption[] {
 }
 
 /** Version de l'assemblage du montage : l'incrémenter fait réassembler les montages en cache. */
-export const MONTAGE_VERSION = 3;
+export const MONTAGE_VERSION = 4;
 
 /**
  * Empreinte du montage (fichier lu + bornes des segments) : change dès qu'une coupe change.
  * Sert à savoir si le fichier de montage continu (engine/montage.ts) est à jour.
  */
-export function montageKey(source: string, segs: Segment[], fps: number, p?: Project): string {
-  // Les fondus imposés changent le son sans changer les coupes : ils entrent aussi dans l'empreinte.
-  const fades = p ? Object.entries(p.adjust).filter(([, a]) => a.fade !== undefined).map(([k, a]) => `${k}=${a.fade}`).join(",") : "";
-  const text = `${MONTAGE_VERSION}|${source}|${fades}|` + frameSegments(segs, fps).map((f) => `${f.srcFrom}:${f.to - f.from}`).join(",");
+export function montageKey(source: string, segs: Segment[], fps: number): string {
+  const text = `${MONTAGE_VERSION}|${source}|` + frameSegments(segs, fps).map((f) => `${f.srcFrom}:${f.to - f.from}`).join(",");
   let h = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) {
     h ^= text.charCodeAt(i);

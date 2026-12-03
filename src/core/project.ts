@@ -21,34 +21,28 @@ export const Word = z.object({
   cutReason: z.string().optional(),
   /** Coupe de Claude validée par l'utilisateur : gardée telle quelle quand Claude repasse. */
   accepted: z.boolean().default(false),
+  /**
+   * Frontières réglées à la main (ms), par rapport aux frontières automatiques (core/bounds.ts) ; positif = plus tard.
+   * Tout ce qui est hors des frontières des mots gardés est retiré (son et image).
+   */
+  startOffset: z.number().default(0),
+  endOffset: z.number().default(0),
+  /** Le blanc après ce mot est gardé entier (pause voulue) : par Claude, ou à la main. */
+  hold: z.enum(["claude", "user"]).optional(),
 });
 export type Word = z.infer<typeof Word>;
 
-/** Un silence détecté dans l'audio source. */
+/**
+ * Un blanc détecté dans l'audio source (Silero). Mesure seulement : il ne décide pas des coupes (frontières des
+ * mots, core/bounds.ts) ; il sert à l'intonation des raccords, au choix des fondus et à la nappe d'ambiance.
+ */
 export const Silence = z.object({
   start: z.number(),
   end: z.number(),
-  /** false = on garde ce blanc (ne pas le couper). */
-  cut: z.boolean().default(true),
-  /** Blanc gardé par Claude (pour le rythme) : remis à zéro quand Claude repasse. */
-  keptByClaude: z.boolean().optional(),
   /** Écart de hauteur de voix (demi-tons) entre la fin de la parole avant ce blanc et sa reprise après. */
   pitchJump: z.number().optional(),
 });
 export type Silence = z.infer<typeof Silence>;
-
-/** Réglage manuel d'une coupe (éditeur de raccord). Clé : « s<blanc> » ou « w<premier mot> » (core/cutlist.ts). */
-export const Adjust = z.object({
-  /** Décalage du début de la coupe (fin du plan A), en ms ; positif = plus tard. */
-  start: z.number().default(0),
-  /** Décalage de la fin de la coupe (début du plan B), en ms ; positif = plus tard. */
-  end: z.number().default(0),
-  /** Air gardé imposé (blancs seulement) ; absent = automatique (ponctuation, intonation). */
-  air: z.enum(["serre", "virgule", "phrase"]).optional(),
-  /** Fondu du son imposé (ms) ; absent = automatique. */
-  fade: z.number().optional(),
-});
-export type Adjust = z.infer<typeof Adjust>;
 
 export const Profile = z.enum(["short", "long"]);
 export type Profile = z.infer<typeof Profile>;
@@ -59,8 +53,8 @@ export type Look = z.infer<typeof Look>;
 
 export const Settings = z.object({
   /**
-   * Respiration gardée de chaque côté d'un blanc coupé (s). Couper les blancs jusqu'à zéro hache la parole ;
-   * 0,06 s de chaque côté (0,12 s d'air) garde un rythme naturel. Les bords sont déjà sur le point le plus calme.
+   * Air gardé de chaque côté d'un blanc retiré en pleine phrase (s) : coller les mots à zéro hache la parole ;
+   * 0,06 s de chaque côté (0,12 s d'air) garde un rythme naturel. Placé dans les frontières des mots (core/bounds.ts).
    */
   padding: z.number().default(0.06),
   /** Air gardé quand un blanc coupé suit une fin de phrase (s) : l'intonation se « remet à zéro ». */
@@ -89,7 +83,7 @@ export const Settings = z.object({
 export type Settings = z.infer<typeof Settings>;
 
 export const Project = z.object({
-  version: z.literal(1),
+  version: z.literal(2),
   /** Chemin absolu de la vidéo brute. */
   source: z.string(),
   profile: Profile.default("short"),
@@ -103,14 +97,69 @@ export const Project = z.object({
   /** Version améliorée de la source (image + son), utilisée par l'aperçu et le rendu ; et le look qu'elle porte. */
   enhanced: z.object({ file: z.string(), look: Look, version: z.number().default(1) }).optional(),
   words: z.array(Word),
-  /** Réglages manuels des coupes, par clé de coupe. */
-  adjust: z.record(z.string(), Adjust).default({}),
   silences: z.array(Silence),
 });
 export type Project = z.infer<typeof Project>;
 
 export function parseProject(json: unknown): Project {
-  return Project.parse(json);
+  return Project.parse(migrate(json));
+}
+
+/** Blanc à partir duquel l'ancien format (v1) le coupait par défaut (s). */
+const V1_MIN_CUT_SILENCE = 0.4;
+
+/**
+ * Version 1 → 2. En v1, des blancs détectés étaient coupés ou gardés, et des réglages (« adjust ») décalaient
+ * les bords des coupes ; en v2, seules les frontières des mots comptent. Un blanc gardé devient « hold » sur le
+ * mot qui le précède, un rognage ou un décalage de bord devient un décalage de frontière du mot voisin.
+ */
+function migrate(json: unknown): unknown {
+  const p = json as Record<string, any>;
+  if (!p || p.version !== 1) return json;
+  const words: any[] = (p.words ?? []).map((w: any) => {
+    const { trimIn = 0, trimOut = 0, ...rest } = w;
+    return { ...rest, startOffset: trimIn, endOffset: trimOut ? -trimOut : 0 };
+  });
+  const before = (t: number) => {
+    let k = -1;
+    words.forEach((w, i) => {
+      if (w.end <= t + 0.05) k = i;
+    });
+    return k;
+  };
+  const silences: any[] = p.silences ?? [];
+  silences.forEach((s) => {
+    if (s.cut !== false || s.end - s.start < V1_MIN_CUT_SILENCE) return;
+    const k = before(s.start);
+    if (words[k]) words[k].hold = s.keptByClaude ? "claude" : "user";
+  });
+  for (const [key, a] of Object.entries<any>(p.adjust ?? {})) {
+    let left = -1;
+    let right = -1;
+    const m = key.match(/^([sw])(\d+)$/);
+    if (!m) continue;
+    if (m[1] === "w") {
+      const i = Number(m[2]);
+      let j = i;
+      while (words[j + 1]?.cut) j++;
+      left = i - 1;
+      right = j + 1;
+    } else {
+      const s = silences[Number(m[2])];
+      if (!s) continue;
+      left = before(s.start);
+      right = left + 1;
+    }
+    if (words[left] && a.start) words[left].endOffset += a.start;
+    if (words[right] && a.end) words[right].startOffset += a.end;
+  }
+  const { adjust: _a, ...rest } = p;
+  return {
+    ...rest,
+    version: 2,
+    words,
+    silences: silences.map(({ start, end, pitchJump }) => ({ start, end, ...(pitchJump !== undefined && { pitchJump }) })),
+  };
 }
 
 /** Fichier que l'aperçu et le rendu lisent : la source améliorée si elle porte le look choisi, sinon la brute. */

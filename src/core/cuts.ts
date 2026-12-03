@@ -9,8 +9,6 @@ export interface Envelope {
 
 /** Plus petit blanc considéré comme coupable (s). */
 export const MIN_SILENCE = 0.3;
-/** Blanc coupé par défaut à partir de cette durée (s) ; en dessous, c'est une pause naturelle de la phrase. */
-export const MIN_CUT_SILENCE = 0.4;
 /** Fenêtre (après la fin de la parole / avant sa reprise) où l'on cherche le point le plus calme (s). */
 const SNAP_FROM = 0.02;
 const SNAP_TO = 0.12;

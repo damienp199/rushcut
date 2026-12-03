@@ -4,18 +4,23 @@ App Electron de montage vidéo simple : vidéo brute → coupes, sous-titres ani
 
 ## Flux
 
-1. `engine/prepare.ts` : audio 16 kHz → transcription whisper.cpp (DTW) → alignement forcé des mots (`engine/align.ts` + `scripts/align.py`, modèle MMS ONNX, via `uv`) → blancs détectés par Silero (`whisper-vad-speech-segments`), bords recalés sur le point le plus calme (`core/cuts.ts`) → `projet.json`. En parallèle de la passe Claude : `engine/enhance.ts` (balance des blancs auto, look LUT, son RNNoise/EQ/compression) → `projets/<id>/source-<look>-v<N>.mp4`.
-2. `engine/autoedit.ts` : passe Claude (`claude -p`), réglée par `settings.density` (fidèle / équilibré / serré) et `settings.targetDuration` : coupes de forme et de fond avec type et raison (`cutType`, `cutReason`, logique dans `core/editing.ts`), sous-titres par le sens (`breakAfter`), mots-clés (`emphasis`), pauses à garder, accroche. Une nouvelle passe remplace les décisions de Claude, jamais les coupes manuelles.
-3. App (`renderer/`, thème Paradigm dans `styles.css`) : modes Montage / Style / Export. En Montage : `Document.tsx` (transcription, sélection au glissé, chaque coupe = marqueur `core/cutlist.ts`), `Inspector.tsx` (colonne de droite : TOUTE l'édition s'y fait — texte corrigé via `correctText`, couper / remettre, sous-titres, puis réglage fin de la coupe : décalages en ms, air, fondu, stockés dans `project.adjust`), `Raccord.tsx` (forme d'onde et poignées), `Panels.tsx` (minimap, barre Claude, Style, Export). Aperçu = composition Remotion (`video/Main.tsx`) dans `@remotion/player`. Toute modification réécrit `projet.json` ; une modification externe (chat Claude, `main/claude.ts`) est rechargée en direct.
+1. `engine/prepare.ts` : audio 16 kHz → transcription whisper.cpp (DTW) → alignement forcé des mots (`engine/align.ts` + `scripts/align.py`, modèle MMS ONNX, via `uv`) → blancs mesurés par Silero (`whisper-vad-speech-segments`, `core/cuts.ts` : intonation, fondus, ambiance ; ils ne décident pas des coupes) → `projet.json`. En parallèle de la passe Claude : `engine/enhance.ts` (balance des blancs auto, look LUT, son RNNoise/EQ/compression) → `projets/<id>/source-<look>-v<N>.mp4`.
+2. `engine/autoedit.ts` : passe Claude (`claude -p`), réglée par `settings.density` (fidèle / équilibré / serré) et `settings.targetDuration` : coupes de forme et de fond avec type et raison (`cutType`, `cutReason`, logique dans `core/editing.ts`), sous-titres par le sens (`breakAfter`), mots-clés (`emphasis`), pauses à garder (`hold`), accroche. Une nouvelle passe remplace les décisions de Claude, jamais les coupes manuelles.
+3. App (`renderer/`, thème Paradigm dans `styles.css`) : modes Montage / Export. Gauche = toute la vidéo (aperçu, `VideoSettings` : accroche, zoom, look). Centre : `Document.tsx` (transcription, sélection au glissé, chaque passage retiré = marqueur `core/cutlist.ts`), puis `Cadrage.tsx` = la sélection côté audio (retirer / remettre / accepter / garder ce blanc, écoute, boucle ⌘L, vitesse L, forme d'onde : chaque mot est un bloc entre deux frontières réglables). Droite : `SelectionPanel.tsx` = la sélection côté texte (correction via `correctText`, cartes de sous-titres). `Panels.tsx` : minimap, barre Claude, Export. Aperçu = composition Remotion (`video/Main.tsx`) dans `@remotion/player`. Toute modification réécrit `projet.json` ; une modification externe (chat Claude, `main/claude.ts`) est rechargée en direct.
 4. `engine/render.ts` : rendu Remotion CLI → normalisation du son ffmpeg → `engine/verify.ts` retranscrit la sortie et signale les mots attendus absents.
 
 ## Règles
 
-- `projet.json` (schéma : `core/project.ts`) est la seule source de vérité du montage. Les temps `start`/`end` sont en secondes **source** ; `core/timeline.ts` calcule segments et temps de sortie.
+- `projet.json` (schéma : `core/project.ts`, version 2 ; la v1 est migrée à la lecture) est la seule source de vérité du montage. Les temps `start`/`end` sont en secondes **source** ; `core/timeline.ts` calcule segments et temps de sortie.
+- Montage = frontières des mots (ADR-0011, `core/bounds.ts`) : tout ce qui est hors des frontières des mots gardés est retiré. Frontières automatiques = voix alignée + air selon la ponctuation ; réglages manuels = `startOffset` / `endOffset` (ms) ; `hold` garde entier le blanc après un mot.
 - `core/` reste pur (pas de Node, pas d'Electron) : il est importé par l'interface, la composition Remotion et le moteur. Tests Vitest à côté (`*.test.ts`).
 - Le style des sous-titres vit dans `core/style.ts` + `video/Main.tsx` ; l'aperçu et le rendu utilisent le même composant : ne jamais dupliquer le style ailleurs.
 - La vidéo est servie à Remotion par `engine/media-server.ts` (http local, limité au dossier de travail).
 - Profils : `short` (vertical 1080×1920) et `long` (1920×1080), déduits de l'orientation de la source.
+
+## Interface
+
+- Aucune légende ni texte explicatif dans l'interface : elle se comprend d'elle-même. Au plus une infobulle (`title`) au survol. Libellés courts, une action principale par contexte.
 
 ## Commandes
 
@@ -27,7 +32,7 @@ App Electron de montage vidéo simple : vidéo brute → coupes, sous-titres ani
 ## Pièges
 
 - Temps des mots : ceux de Whisper (même DTW, qui exige `-nfa`) sont à ±0,1 s, insuffisant pour couper un mot. L'alignement forcé est indispensable ; ne pas le remplacer par un recalage sur les creux d'énergie (dans la parole continue, le creux tombe souvent dans un mot).
-- Un mot coupé emporte la moitié de l'espace avec ses voisins (`removedIntervals`).
+- MMS coupe la fin des mots ~85 ms trop tôt et les commence ~50 ms trop tard (mesure du 03.12.2026) : l'air des frontières automatiques compense en partie ; MFA a été testé et écarté (ADR-0006).
 - Whisper « nettoie » : il saute faux départs, répétitions et bredouillements. `engine/recover.ts` retranscrit chaque trou (temps entre deux mots qui n'est pas un blanc) et insère `recovered: true`, mais seulement les mots confirmés par une contre-écoute en contexte (trou + 2 mots de chaque côté). Sinon : débord du mot voisin (l'alignement l'avait placé trop serré → doublon), respiration ou texte inventé (« Sous-titrage Société Radio-Canada ») ; rien n'est ajouté, car couper ça en pleine phrase donne une coupe brutale.
 - pnpm 11 : les dépendances à script d'installation doivent être listées dans `pnpm-workspace.yaml` (`allowBuilds`). Le binaire `esbuild` en shim pnpm ne s'exécute pas : passer par `scripts/build-main.mjs`.
 - Une app lancée depuis le Dock n'a pas le PATH du terminal : `engine/run.ts` ajoute Homebrew et `~/.local/bin`.

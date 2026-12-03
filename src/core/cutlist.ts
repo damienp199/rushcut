@@ -1,11 +1,11 @@
+import { autoBounds, keptBounds, nextKept, NATURAL_PAUSE } from "./bounds";
 import { cutFamily } from "./editing";
-import type { Adjust, Project } from "./project";
-import { pauseKept } from "./prosody";
-import type { Interval } from "./timeline";
+import type { Project } from "./project";
 
 /**
- * Une coupe, telle que l'interface la montre et la règle : un blanc, ou une suite de mots coupés
- * de même origine. Clé stable : « s<indice du blanc> » ou « w<indice du premier mot> ».
+ * Un passage retiré, tel que l'interface le montre : un blanc entre deux mots gardés, ou une suite de mots
+ * retirés de même origine. Clé stable tant que le texte ne change pas : « g<mot avant le blanc> » ou
+ * « w<premier mot retiré> ».
  */
 export interface Cut {
   key: string;
@@ -15,21 +15,18 @@ export interface Cut {
   by: "auto" | "claude" | "manuel";
   /** Coupe de Claude pas encore validée (elle s'applique quand même ; l'interface invite à la revoir). */
   suggested: boolean;
-  /** false = blanc gardé (montré pour pouvoir le couper). */
+  /** false = blanc gardé entier (montré pour pouvoir le retirer). */
   active: boolean;
   text: string;
   reason: string;
-  /** Mots concernés (inclus), pour une coupe de mots. */
+  /** Mots retirés (inclus), pour une coupe de mots. */
   words?: [number, number];
-  /** Indice du blanc, pour une coupe de blanc. */
-  silence?: number;
-  /** Passage retiré de la source (s), réglages compris. */
+  /** Mots gardés de part et d'autre (-1 / words.length aux extrémités). */
+  left: number;
+  right: number;
+  /** Passage retiré de la source (s). Pour un blanc gardé : ce qui serait retiré. */
   start: number;
   end: number;
-  /** Passage retiré avant réglages manuels (s) : référence de l'éditeur de raccord. */
-  baseStart: number;
-  baseEnd: number;
-  adjust: Adjust;
   /** Mots de part et d'autre, pour situer la coupe. */
   before: string;
   after: string;
@@ -37,107 +34,66 @@ export interface Cut {
 
 const MIN_CUT = 0.05;
 
-/** Air gardé imposé par un réglage manuel (s). */
-const AIR = { serre: 0.12, virgule: 0.2, phrase: 0.3 } as const;
-
-const noAdjust: Adjust = { start: 0, end: 0 };
-
 /** Toutes les coupes du projet, dans l'ordre de la vidéo (blancs gardés compris, inactifs). */
 export function cutList(p: Project): Cut[] {
   const out: Cut[] = [];
-  const kept = (i: number) => p.words[i] && !p.words[i]!.cut;
+  const n = p.words.length;
+  const bounds = keptBounds(p);
   const textAround = (from: number, dir: 1 | -1) => {
     const parts: string[] = [];
-    for (let i = from; i >= 0 && i < p.words.length && parts.length < 3; i += dir) {
+    for (let i = from; i >= 0 && i < n && parts.length < 3; i += dir) {
       const t = p.words[i]!.text.trim();
       if (!p.words[i]!.cut && t) parts.push(t);
     }
     return (dir === 1 ? parts : parts.reverse()).join(" ");
   };
-  const wordBefore = (t: number) => {
-    let k = -1;
-    p.words.forEach((w, i) => {
-      if (w.end <= t + 0.05) k = i;
-    });
-    return k;
-  };
 
-  p.silences.forEach((s, i) => {
-    const key = `s${i}`;
-    const adjust = p.adjust[key] ?? noAdjust;
-    const keep = adjust.air ? AIR[adjust.air] : pauseKept(p, s);
-    const baseStart = s.start === 0 ? 0 : s.start + keep / 2;
-    const baseEnd = s.end >= p.duration ? p.duration : s.end - keep / 2;
-    if (baseEnd - baseStart <= MIN_CUT && s.cut) return;
-    const k = wordBefore(s.start);
-    out.push({
-      key,
-      kind: "pause",
-      family: "pause",
-      by: s.keptByClaude ? "claude" : "auto",
-      suggested: false,
-      active: s.cut,
-      text: "",
-      reason: s.keptByClaude ? "Pause gardée par Claude pour le rythme." : "",
-      silence: i,
-      baseStart,
-      baseEnd,
-      start: baseStart + adjust.start / 1000,
-      end: baseEnd + adjust.end / 1000,
-      adjust,
-      before: textAround(k, -1),
-      after: textAround(k + 1, 1),
-    });
-  });
-
-  for (let i = 0; i < p.words.length; i++) {
-    const w = p.words[i]!;
-    if (!w.cut) continue;
-    let j = i;
-    while (
-      j + 1 < p.words.length &&
-      p.words[j + 1]!.cut &&
-      (p.words[j + 1]!.cutType ?? "") === (w.cutType ?? "") &&
-      (p.words[j + 1]!.cutReason ?? "") === (w.cutReason ?? "")
-    )
-      j++;
-    const first = p.words[i]!;
-    const last = p.words[j]!;
-    const prev = p.words[i - 1];
-    const next = p.words[j + 1];
-    // La coupe emporte la moitié de l'espace qui la sépare de ses voisins : rien du mot ne reste audible.
-    const baseStart = prev && prev.end <= first.start ? (prev.end + first.start) / 2 : first.start;
-    const baseEnd = next && next.start >= last.end ? (last.end + next.start) / 2 : last.end;
-    const key = `w${i}`;
-    const adjust = p.adjust[key] ?? noAdjust;
-    const byClaude = !!first.cutType;
-    out.push({
-      key,
-      kind: first.cutType ?? "manuel",
-      family: byClaude ? (cutFamily(first.cutType) ?? "fond") : "manuel",
-      by: byClaude ? "claude" : "manuel",
-      suggested: byClaude && !first.accepted,
-      active: true,
-      text: p.words.slice(i, j + 1).map((x) => x.text.trim() || "≈").join(" "),
-      reason: first.cutReason ?? "",
-      words: [i, j],
-      baseStart,
-      baseEnd,
-      start: baseStart + adjust.start / 1000,
-      end: baseEnd + adjust.end / 1000,
-      adjust,
-      before: textAround(i - 1, -1),
-      after: textAround(j + 1, 1),
-    });
-    i = j;
-    void kept;
+  // Chaque intervalle entre deux mots gardés consécutifs (i, k), extrémités de la vidéo comprises (-1, n).
+  for (let i = -1; i < n; ) {
+    let k = nextKept(p, i);
+    if (k < 0) k = n;
+    const start = i < 0 ? 0 : bounds[i]!.end;
+    const end = k >= n ? p.duration : bounds[k]!.start;
+    const around = { left: i, right: k, before: textAround(i, -1), after: textAround(k, 1) };
+    if (k === i + 1) {
+      if (i >= 0 && k < n) {
+        const w = p.words[i]!;
+        if (w.hold) {
+          // Blanc gardé : on montre ce qui serait retiré sans le « hold ».
+          const free = autoBounds({ ...p, words: p.words.map((x, j) => (j === i ? { ...x, hold: undefined } : x)) });
+          const s = free[i]!.end + w.endOffset / 1000;
+          const e = free[k]!.start + p.words[k]!.startOffset / 1000;
+          if (p.words[k]!.start - w.end >= NATURAL_PAUSE && e - s > MIN_CUT)
+            out.push({ key: `g${i}`, kind: "pause", family: "pause", by: w.hold === "claude" ? "claude" : "manuel", suggested: false, active: false, text: "", reason: w.hold === "claude" ? "Pause gardée par Claude pour le rythme." : "", start: s, end: e, ...around });
+        } else if (end - start > MIN_CUT) {
+          out.push({ key: `g${i}`, kind: "pause", family: "pause", by: "auto", suggested: false, active: true, text: "", reason: "", start, end, ...around });
+        }
+      }
+    } else {
+      // Mots retirés entre i et k, groupés par origine (même type et même raison).
+      for (let a = i + 1; a < k; ) {
+        const first = p.words[a]!;
+        let b = a;
+        while (b + 1 < k && (p.words[b + 1]!.cutType ?? "") === (first.cutType ?? "") && (p.words[b + 1]!.cutReason ?? "") === (first.cutReason ?? "")) b++;
+        const byClaude = !!first.cutType;
+        out.push({
+          key: `w${a}`,
+          kind: first.cutType ?? "manuel",
+          family: byClaude ? (cutFamily(first.cutType) ?? "fond") : "manuel",
+          by: byClaude ? "claude" : "manuel",
+          suggested: byClaude && !first.accepted,
+          active: true,
+          text: p.words.slice(a, b + 1).map((x) => x.text.trim() || "≈").join(" "),
+          reason: first.cutReason ?? "",
+          words: [a, b],
+          start,
+          end,
+          ...around,
+        });
+        a = b + 1;
+      }
+    }
+    i = k;
   }
-  return out.sort((a, b) => a.baseStart - b.baseStart);
-}
-
-/** Passages retirés de la source, un par coupe active (non fusionnés), avec le fondu imposé s'il y en a un. */
-export function cutIntervals(p: Project): (Interval & { fade?: number })[] {
-  return cutList(p)
-    .filter((c) => c.active && c.end - c.start > MIN_CUT)
-    .map((c) => ({ start: Math.max(0, c.start), end: Math.min(p.duration, c.end), ...(c.adjust.fade && { fade: c.adjust.fade / 1000 }) }));
+  return out;
 }

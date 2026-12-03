@@ -1,4 +1,4 @@
-import type { Project, Silence } from "./project";
+import type { Project } from "./project";
 
 /**
  * Raccord d'intonation. Coller deux phrases aussi serré que deux mots d'une même phrase s'entend :
@@ -9,15 +9,21 @@ import type { Project, Silence } from "./project";
 /** Écart de hauteur de voix (demi-tons) au-delà duquel un raccord en pleine phrase est traité comme une frontière. */
 export const PITCH_JUMP = 4;
 
-/** Durée d'air gardée (s) quand ce blanc est coupé, selon le raccord. */
-export function pauseKept(p: Project, s: Silence): number {
-  const inPhrase = p.settings.padding * 2;
-  const before = [...p.words].reverse().find((w) => !w.cut && w.end <= s.start + 0.05 && w.text.trim());
-  const text = before?.text.trim() ?? "";
-  let keep = inPhrase;
+/**
+ * Air à garder (s) quand le blanc qui suit le mot i est retiré : serré en pleine phrase, plus large après une
+ * virgule, une fin de phrase, ou un saut d'intonation mesuré dans ce blanc.
+ */
+export function airAfter(p: Project, i: number): number {
+  const w = p.words[i];
+  const text = w?.text.trim() ?? "";
+  let keep = p.settings.padding * 2;
   if (/[.?!…]["»)]?$/.test(text)) keep = p.settings.pauseSentence;
   else if (/[,;:]["»)]?$/.test(text)) keep = p.settings.pauseComma;
-  if (s.pitchJump !== undefined && s.pitchJump >= PITCH_JUMP) keep = Math.max(keep, p.settings.pauseSentence);
+  const next = p.words[i + 1];
+  if (w && next) {
+    const jump = p.silences.find((s) => s.start < next.start && s.end > w.end)?.pitchJump;
+    if (jump !== undefined && jump >= PITCH_JUMP) keep = Math.max(keep, p.settings.pauseSentence);
+  }
   return keep;
 }
 

@@ -60,7 +60,7 @@ export function App() {
             </button>
           </div>
           <div className="flex-1 overflow-y-auto px-2 pb-2">
-            {videos.length === 0 && <p className="p-3 text-xs text-muted">Dépose une vidéo dans montage/brut pour commencer.</p>}
+            {videos.length === 0 && <p className="p-3 text-xs text-muted">Aucune vidéo</p>}
             {videos.map((v) => (
               <button
                 key={v.id}
@@ -81,7 +81,7 @@ export function App() {
 
       <main className="min-w-0 flex-1">
         {!selected && (
-          <div className="drag flex h-full items-center justify-center text-muted">Choisis une vidéo à gauche.</div>
+          <div className="drag h-full" />
         )}
         {selected && !project && (
           <div className="drag flex h-full flex-col items-center justify-center gap-4">
@@ -93,9 +93,6 @@ export function App() {
                 Préparer le montage
               </button>
             )}
-            <p className="max-w-sm text-center text-xs text-muted">
-              Transcription, détection des blancs, amélioration de l'image et du son, première passe de Claude. Environ 1 min pour 3 min de vidéo.
-            </p>
             {error && <pre className="max-w-xl whitespace-pre-wrap text-xs text-accent">{error}</pre>}
           </div>
         )}

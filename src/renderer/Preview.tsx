@@ -9,8 +9,11 @@ export interface PreviewHandle {
   /** Aller à un instant de la vidéo source. */
   seek(t: number): void;
   toggle(): void;
-  /** Joue la vidéo montée entre deux instants de sortie (s), puis s'arrête : « Écouter le raccord ». */
+  /** Joue la vidéo montée entre deux instants de sortie (s), puis s'arrête : « Écouter ». */
   playRange(from: number, to: number): void;
+  /** Rejoue en continu un intervalle de sortie (s) ; null arrête la boucle. */
+  loop(range: { from: number; to: number } | null): void;
+  playing(): boolean;
 }
 
 interface Props {
@@ -22,15 +25,18 @@ interface Props {
   montage?: string;
   /** Temps source courant. */
   onTime(t: number): void;
+  /** Vitesse de lecture (1 ou 2). */
+  rate: number;
 }
 
 /** Aperçu = la composition Remotion elle-même : identique au rendu final. */
-export const Preview = forwardRef<PreviewHandle, Props>(function Preview({ project, segs, src, montage, onTime }, ref) {
+export const Preview = forwardRef<PreviewHandle, Props>(function Preview({ project, segs, src, montage, onTime, rate }, ref) {
   const player = useRef<PlayerRef>(null);
   const segsRef = useRef(segs);
   segsRef.current = segs;
   const [frame, setFrame] = useState(0);
   const stopTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const loopRange = useRef<{ from: number; to: number } | null>(null);
 
   useImperativeHandle(ref, () => ({
     seek: (t) => player.current?.seekTo(Math.round(toOutput(segsRef.current, t) * FPS)),
@@ -38,11 +44,25 @@ export const Preview = forwardRef<PreviewHandle, Props>(function Preview({ proje
     playRange: (from, to) => {
       const p = player.current;
       if (!p) return;
+      loopRange.current = null;
       clearTimeout(stopTimer.current);
       p.seekTo(Math.max(0, Math.round(from * FPS)));
       p.play();
-      stopTimer.current = setTimeout(() => p.pause(), Math.max(0, to - from) * 1000);
+      stopTimer.current = setTimeout(() => p.pause(), (Math.max(0, to - from) * 1000) / (rate || 1));
     },
+    loop: (range) => {
+      const p = player.current;
+      if (!p) return;
+      clearTimeout(stopTimer.current);
+      const was = loopRange.current;
+      loopRange.current = range;
+      if (!range) return was ? p.pause() : undefined;
+      // Un réglage pendant la boucle ne la relance pas : il s'entend au tour suivant.
+      if (was && p.isPlaying()) return;
+      p.seekTo(Math.max(0, Math.round(range.from * FPS)));
+      p.play();
+    },
+    playing: () => player.current?.isPlaying() ?? false,
   }));
 
   useEffect(() => {
@@ -50,6 +70,9 @@ export const Preview = forwardRef<PreviewHandle, Props>(function Preview({ proje
     if (!p) return;
     const onFrame = (e: { detail: { frame: number } }) => {
       setFrame(e.detail.frame);
+      // Boucle : arrivé au bout de l'intervalle, on revient au début.
+      const l = loopRange.current;
+      if (l && e.detail.frame >= Math.round(l.to * FPS)) p.seekTo(Math.max(0, Math.round(l.from * FPS)));
       onTime(fromOutput(segsRef.current, e.detail.frame / FPS));
     };
     p.addEventListener("frameupdate", onFrame);
@@ -78,6 +101,7 @@ export const Preview = forwardRef<PreviewHandle, Props>(function Preview({ proje
         controls
         clickToPlay
         spaceKeyToPlayOrPause={false}
+        playbackRate={rate}
         initialFrame={Math.min(frame, total - 1)}
         acknowledgeRemotionLicense
       />

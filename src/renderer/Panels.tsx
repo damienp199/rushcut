@@ -1,71 +1,48 @@
 import { useState } from "react";
 import type { Cut } from "../core/cutlist";
 import { LOOKS, type Look, type Project } from "../core/project";
-import { hasSemanticBreaks } from "../core/timeline";
 import type { Issue } from "../core/verify";
 
 const api = window.rushcut;
 const fmt = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
 type Update = (fn: (p: Project) => Project) => void;
 
-const Row = ({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) => (
-  <div className="flex items-center justify-between gap-4 border-b border-line py-3">
-    <div className="flex flex-col">
-      <span className="font-medium">{label}</span>
-      {hint && <span className="text-xs text-muted">{hint}</span>}
-    </div>
-    <div className="flex shrink-0 items-center gap-2">{children}</div>
-  </div>
-);
-
 const Switch = ({ on, label, onChange }: { on: boolean; label: string; onChange(v: boolean): void }) => (
   <button className="switch" role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)} />
 );
 
-/** Mode Style : tout ce qui change l'apparence, sans toucher aux coupes. */
-export function StylePanel({ project, update, enhancing }: { project: Project; update: Update; enhancing: boolean }) {
+/** Réglages de toute la vidéo, sous l'aperçu : accroche, zoom alterné, look. */
+export function VideoSettings({ project, update, enhancing }: { project: Project; update: Update; enhancing: boolean }) {
   const s = project.settings;
   const set = <K extends keyof Project["settings"]>(k: K, v: Project["settings"][K]) => update((p) => ({ ...p, settings: { ...p.settings, [k]: v } }));
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto px-8 py-6">
-      <div className="mx-auto max-w-[700px]">
-        <h1 className="m-0 mb-1 text-[21px] font-semibold">Style</h1>
-        <p className="m-0 mb-4 text-[15px] text-muted">L'apparence de la vidéo. Le montage ne change pas.</p>
-        <Row label="Accroche" hint="Texte en haut de l'écran pendant les premières secondes">
-          <input
-            className="field w-72"
-            placeholder="Aucune"
-            value={project.hook}
-            onChange={(e) => {
-              const hook = e.target.value;
-              update((p) => ({ ...p, hook }));
-            }}
-          />
-        </Row>
-        <Row label="Sous-titres" hint={hasSemanticBreaks(project) ? "Groupes de sens posés par Claude, mot actif surligné" : "Mot actif surligné"}>
-          <Switch on={s.captions} label="Sous-titres" onChange={(v) => set("captions", v)} />
-        </Row>
-        {!hasSemanticBreaks(project) && (
-          <Row label="Mots par sous-titre">
-            <select className="field" value={s.wordsPerCaption} onChange={(e) => set("wordsPerCaption", Number(e.target.value))}>
-              {[1, 2, 3, 4, 5].map((n) => (
-                <option key={n}>{n}</option>
-              ))}
-            </select>
-          </Row>
-        )}
-        <Row label="Zoom alterné" hint="Recadrage aux raccords pour masquer les sauts d'image">
-          <Switch on={s.zoom} label="Zoom alterné" onChange={(v) => set("zoom", v)} />
-        </Row>
-        <Row label="Look" hint={enhancing ? `Application du look « ${s.look} »… (environ 1 min)` : "Couleurs, appliquées après l'étalonnage automatique"}>
-          <select className="field" value={s.look} onChange={(e) => set("look", e.target.value as Look)}>
-            {LOOKS.map((l) => (
-              <option key={l}>{l}</option>
-            ))}
-          </select>
-        </Row>
+    <section aria-label="Vidéo" className="flex flex-col gap-2.5 border-t border-line pt-3.5">
+      <label className="flex flex-col gap-1">
+        <span className="text-muted">Accroche</span>
+        <input
+          className="field"
+          placeholder="Aucune"
+          value={project.hook}
+          onChange={(e) => {
+            const hook = e.target.value;
+            update((p) => ({ ...p, hook }));
+          }}
+          onKeyDown={(e) => e.stopPropagation()}
+        />
+      </label>
+      <div className="flex min-h-7 items-center gap-2">
+        <span className="flex-1 text-muted">Zoom alterné</span>
+        <Switch on={s.zoom} label="Zoom alterné" onChange={(v) => set("zoom", v)} />
       </div>
-    </div>
+      <div className="flex min-h-7 items-center gap-2">
+        <span className="flex-1 text-muted">Look</span>
+        <select className={`field w-[120px] ${enhancing ? "animate-pulse" : ""}`} aria-label="Look" title={enhancing ? "Application du look…" : undefined} value={s.look} onChange={(e) => set("look", e.target.value as Look)}>
+          {LOOKS.map((l) => (
+            <option key={l}>{l}</option>
+          ))}
+        </select>
+      </div>
+    </section>
   );
 }
 
@@ -83,7 +60,7 @@ export function ExportPanel(props: {
       <div className="mx-auto flex max-w-[700px] flex-col gap-4">
         <div>
           <h1 className="m-0 mb-1 text-[21px] font-semibold">Export</h1>
-          <p className="m-0 text-[15px] text-muted">MP4 · {fmt(duration)} · son à −14 LUFS · vérifié automatiquement après le rendu. Le fichier arrive dans montage/edit.</p>
+          <p className="m-0 text-[15px] text-muted">MP4 · {fmt(duration)} · −14 LUFS</p>
         </div>
         {running ? (
           <div className="flex flex-col gap-2">
@@ -145,7 +122,7 @@ export function ClaudeBar({ project, update, onEdited }: { project: Project; upd
     setBusy("Claude repasse sur toute la vidéo…");
     try {
       onEdited(await api.autoEdit(project));
-      setLast("Passe terminée. Ce que tu as validé ou retiré à la main est gardé.");
+      setLast("Passe terminée.");
     } catch (e) {
       setLast(`Erreur : ${String(e)}`);
     } finally {
@@ -159,7 +136,7 @@ export function ClaudeBar({ project, update, onEdited }: { project: Project; upd
       <div className="flex flex-wrap items-center gap-2">
         <input
           className="field min-w-[240px] flex-1"
-          placeholder="Demander à Claude : « retire le passage sur… », « accroche plus courte »"
+          placeholder="Demander à Claude"
           value={input}
           disabled={!!busy}
           onChange={(e) => setInput(e.target.value)}

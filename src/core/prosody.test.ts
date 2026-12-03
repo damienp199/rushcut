@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { parseProject } from "./project";
-import { estimatePitch, pauseKept, semitones } from "./prosody";
+import { airAfter, estimatePitch, semitones } from "./prosody";
 
 const sine = (hz: number, seconds: number, sr = 16000) =>
   Int16Array.from({ length: seconds * sr }, (_, i) => Math.round(8000 * Math.sin((2 * Math.PI * hz * i) / sr)));
 
 const project = (text: string, pitchJump?: number) =>
   parseProject({
-    version: 1,
+    version: 2,
     source: "/x.mp4",
     duration: 10,
     width: 720,
@@ -21,14 +21,14 @@ const project = (text: string, pitchJump?: number) =>
 
 describe("raccord d'intonation", () => {
   it("garde plus d'air après une fin de phrase qu'au milieu d'une phrase", () => {
-    expect(pauseKept(project("fin."), project("fin.").silences[0]!)).toBe(0.3);
-    expect(pauseKept(project("liste,"), project("liste,").silences[0]!)).toBe(0.2);
-    expect(pauseKept(project("milieu"), project("milieu").silences[0]!)).toBeCloseTo(0.12);
+    expect(airAfter(project("fin."), 0)).toBe(0.3);
+    expect(airAfter(project("liste,"), 0)).toBe(0.2);
+    expect(airAfter(project("milieu"), 0)).toBeCloseTo(0.12);
   });
 
   it("un grand écart de hauteur en pleine phrase est traité comme une frontière", () => {
     const p = project("milieu", 6);
-    expect(pauseKept(p, p.silences[0]!)).toBe(0.3);
+    expect(airAfter(p, 0)).toBe(0.3);
   });
 
   it("mesure la hauteur d'une voix", () => {

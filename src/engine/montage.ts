@@ -2,7 +2,6 @@ import { existsSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { playbackSource, type Project } from "../core/project";
 import { FPS } from "../core/style";
-import { cutIntervals } from "../core/cutlist";
 import { frameSegments, montageKey, segments } from "../core/timeline";
 import { run } from "./run";
 import { projectDir } from "./workspace";
@@ -28,7 +27,7 @@ export interface Montage {
 const pending = new Map<string, Promise<Montage>>();
 
 export async function buildMontage(p: Project): Promise<Montage> {
-  const id = `${projectDir(p.source)}|${montageKey(playbackSource(p), segments(p), FPS, p)}`;
+  const id = `${projectDir(p.source)}|${montageKey(playbackSource(p), segments(p), FPS)}`;
   const running = pending.get(id);
   if (running) return running;
   const job = assemble(p).finally(() => pending.delete(id));
@@ -40,7 +39,7 @@ async function assemble(p: Project): Promise<Montage> {
   const dir = projectDir(p.source);
   const media = playbackSource(p);
   const segs = segments(p);
-  const key = montageKey(media, segs, FPS, p);
+  const key = montageKey(media, segs, FPS);
   const file = join(dir, `montage-${key}.mp4`);
   // Réutilisé seulement s'il est lisible (un assemblage interrompu ou concurrent peut laisser un fichier cassé).
   if (existsSync(file) && (await readable(file))) return { key, file };
@@ -51,16 +50,12 @@ async function assemble(p: Project): Promise<Montage> {
 
   // Fondu enchaîné adapté à chaque raccord : long (100 ms) quand la coupe tombe dans l'air d'un blanc,
   // court (25 ms) quand elle tombe en pleine parole (mot coupé). Puissance constante (qsin) : pas de creux.
-  // Un fondu imposé dans l'éditeur de raccord (core/cutlist.ts) prime sur le choix automatique.
   const inSilence = (t: number) => p.silences.some((s) => t >= s.start - 0.02 && t <= s.end + 0.02);
-  const imposed = cutIntervals(p).filter((c) => c.fade !== undefined);
   const xf = parts.map((part, i) => {
     if (i === 0) return 0;
     const prev = parts[i - 1]!;
     const prevEnd = (prev.srcFrom + prev.to - prev.from) / FPS;
     const nextStart = part.srcFrom / FPS;
-    const forced = imposed.find((c) => c.start < nextStart + 0.05 && c.end > prevEnd - 0.05);
-    if (forced) return forced.fade!;
     return inSilence(prevEnd) && inSilence(nextStart) ? XF_AIR : XF_SPEECH;
   });
 

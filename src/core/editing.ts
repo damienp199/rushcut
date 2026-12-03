@@ -1,3 +1,4 @@
+import { NATURAL_PAUSE } from "./bounds";
 import type { Project } from "./project";
 
 /** Types de coupes de Claude. « forme » = défauts de parole ; « fond » = discours resserré. */
@@ -53,12 +54,7 @@ export function applyEdit(p: Project, r: EditResponse): EditStats {
     w.breakAfter = false;
     w.emphasis = false;
   }
-  for (const s of p.silences) {
-    if (s.keptByClaude) {
-      s.cut = true;
-      delete s.keptByClaude;
-    }
-  }
+  for (const w of p.words) if (w.hold === "claude") delete w.hold;
 
   for (const i of r.breaks ?? []) if (valid(i)) p.words[i]!.breakAfter = true;
   for (const i of r.emphasis ?? []) if (valid(i)) p.words[i]!.emphasis = true;
@@ -77,12 +73,14 @@ export function applyEdit(p: Project, r: EditResponse): EditStats {
     }
   }
 
+  // Pause gardée : « P<i> » = le blanc après le mot i.
   let keptPauses = 0;
   for (const k of r.keepPauses ?? []) {
-    const s = p.silences[Number(String(k).replace(/^P/i, ""))];
-    if (s && s.start > 0 && s.end < p.duration && s.cut) {
-      s.cut = false;
-      s.keptByClaude = true;
+    const i = Number(String(k).replace(/^P/i, ""));
+    const w = p.words[i];
+    const next = p.words[i + 1];
+    if (w && next && !w.hold && next.start - w.end >= NATURAL_PAUSE) {
+      w.hold = "claude";
       keptPauses++;
     }
   }
@@ -135,7 +133,7 @@ export function cutSummary(p: Project): string {
 /**
  * Corrige le texte des mots a..b (inclus) sans toucher au son : le nouveau texte est redécoupé en mots,
  * répartis sur la même durée au prorata de leur longueur. Les marques de coupe et de sous-titre du premier
- * mot sont gardées ; les réglages de coupe (project.adjust) des mots suivants suivent le décalage d'indices.
+ * mot sont gardées, ainsi que les frontières réglées du premier et du dernier mot.
  */
 export function correctText(p: Project, a: number, b: number, text: string): void {
   const old = p.words.slice(a, b + 1);
@@ -156,20 +154,12 @@ export function correctText(p: Project, a: number, b: number, text: string): voi
       end: k === tokens.length - 1 ? last.end : cursor + len,
       breakAfter: k === tokens.length - 1 ? last.breakAfter : false,
       emphasis: old[Math.min(k, old.length - 1)]!.emphasis,
+      startOffset: k === 0 ? first.startOffset : 0,
+      endOffset: k === tokens.length - 1 ? last.endOffset : 0,
+      hold: k === tokens.length - 1 ? last.hold : undefined,
     };
     cursor += len;
     return w;
   });
   p.words.splice(a, old.length, ...fresh);
-
-  const delta = fresh.length - old.length;
-  if (delta !== 0) {
-    const adjust: Project["adjust"] = {};
-    for (const [key, v] of Object.entries(p.adjust)) {
-      const m = key.match(/^w(\d+)$/);
-      const i = m ? Number(m[1]) : -1;
-      adjust[m && i > b ? `w${i + delta}` : key] = v;
-    }
-    p.adjust = adjust;
-  }
 }

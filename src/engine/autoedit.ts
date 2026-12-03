@@ -1,3 +1,4 @@
+import { NATURAL_PAUSE } from "../core/bounds";
 import { applyEdit, type EditResponse, type EditStats } from "../core/editing";
 import type { Project } from "../core/project";
 import { outputDuration, segments } from "../core/timeline";
@@ -16,7 +17,7 @@ function prompt(p: Project, transcript: string): string {
   const now = outputDuration(segments(p));
   const target = p.settings.targetDuration > 0 ? p.settings.targetDuration : 0;
   return `Tu es monteur vidéo pour des ${p.profile === "short" ? "shorts Instagram verticaux" : "vidéos YouTube"} en français.
-Voici la transcription mot à mot d'une vidéo brute. Chaque mot est précédé de son numéro ; [pause P… Xs] indique un blanc ; [t=…s] donne le temps.
+Voici la transcription mot à mot d'une vidéo brute. Chaque mot est précédé de son numéro ; [pause P<n> Xs] indique un blanc après le mot n ; [t=…s] donne le temps.
 Les mots marqués « ~ » sont de la parole que la transcription avait sautée, confirmée à la réécoute : presque toujours des faux départs, des débuts de phrase recommencés ou des répétitions. Coupe ceux qui recommencent une phrase (type faux-départ) ; garde ceux qui portent du sens.
 Les éléments « ≈(durée) » sont des passages longs inintelligibles, probablement des bredouillements : coupe-les (type tic) s'ils sont entre deux phrases ou autour d'un faux départ, garde-les au milieu d'une phrase.
 Après coupe des blancs, la vidéo dure ${Math.round(now)} s.
@@ -44,13 +45,10 @@ Par défaut, toutes les pauses sont coupées pour un rythme serré.
 /** Passe de montage par Claude : coupes (forme et fond selon la densité), sous-titres par le sens, mots-clés, pauses, accroche. */
 export async function autoEdit(p: Project): Promise<AutoEditResult> {
   const parts: string[] = [];
-  const pauses = p.silences.map((s, index) => ({ ...s, index })).filter((s) => s.start > 0 && s.end < p.duration);
   let nextMark = 0;
   p.words.forEach((w, i) => {
-    while (pauses[0] && pauses[0].start < w.start) {
-      const s = pauses.shift()!;
-      parts.push(`[pause P${s.index} ${(s.end - s.start).toFixed(1)}s]`);
-    }
+    const prev = p.words[i - 1];
+    if (prev && w.start - prev.end >= NATURAL_PAUSE) parts.push(`[pause P${i - 1} ${(w.start - prev.end).toFixed(1)}s]`);
     if (w.start >= nextMark) {
       parts.push(`[t=${Math.round(w.start)}s]`);
       nextMark = w.start + 10;

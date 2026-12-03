@@ -12,7 +12,7 @@ interface Props {
   filter: CutFilter;
   showDeleted: boolean;
   onSelectCut(key: string): void;
-  /** Mots sélectionnés (inclus), l'inspecteur les édite. */
+  /** Mots sélectionnés (inclus). */
   sel: [number, number] | null;
   onSel(sel: [number, number] | null): void;
   seek(t: number): void;
@@ -30,7 +30,7 @@ export const secs = (v: number) => `${v.toFixed(v < 10 ? 2 : 1).replace(".", ","
 /**
  * Le document : la transcription, où chaque coupe est un marqueur compact (« ✂ tic · 0,35 s ») qu'on
  * sélectionne pour la régler. Le texte coupé reste consultable (interrupteur « Afficher le texte coupé »).
- * Mots : glisser = sélectionner (l'inspecteur à droite édite la sélection) ; clic = aller au mot ;
+ * Mots : glisser = sélectionner (la bande du bas et la colonne de droite l'éditent) ; clic = aller au mot ;
  * Maj+clic = étendre la sélection.
  */
 export function Document({ project, cuts, time, selected, filter, showDeleted, onSelectCut, sel, onSel, seek }: Props) {
@@ -44,21 +44,19 @@ export function Document({ project, cuts, time, selected, filter, showDeleted, o
   const activeRef = useRef<HTMLSpanElement>(null);
   const box = useRef<HTMLDivElement>(null);
 
-  // Les blancs gardés (pauses naturelles) ne s'affichent que dans le filtre « Blancs » : ailleurs, ils encombrent.
+  // Dans « Toutes », seuls les blancs qui retirent au moins 0,3 s : les autres encombrent. « Blancs » montre tout.
   const visible = (c: Cut) =>
-    (filter === "all" && c.active) || (filter === "claude" && c.by === "claude") || (filter === "pause" && c.kind === "pause");
+    (filter === "all" && c.active && (c.kind !== "pause" || c.end - c.start >= 0.3)) || (filter === "claude" && c.by === "claude") || (filter === "pause" && c.kind === "pause");
 
   // Suite d'éléments dans l'ordre : mots, coupes de mots, blancs. Texte coupé affiché : chaque mot coupé
   // reste un mot (barré), qu'on peut sélectionner et remettre en partie, suivi d'une petite étiquette ;
   // masqué : un marqueur compact à la place des mots.
   const items = useMemo(() => {
     const wordCut = new Map(cuts.filter((c) => c.words).map((c) => [c.words![0], c]));
-    const pauses = cuts.filter((c) => c.kind === "pause").sort((a, b) => a.baseStart - b.baseStart);
+    // Un blanc s'affiche juste après le mot gardé qui le précède.
+    const pauses = new Map(cuts.filter((c) => c.kind === "pause").map((c) => [c.left, c]));
     const out: ({ type: "word"; i: number; cut?: Cut } | { type: "cut"; cut: Cut; tag?: boolean })[] = [];
-    let pi = 0;
     for (let i = 0; i < project.words.length; i++) {
-      const w = project.words[i]!;
-      while (pauses[pi] && pauses[pi]!.baseStart < w.start) out.push({ type: "cut", cut: pauses[pi++]! });
       const c = wordCut.get(i);
       if (c) {
         if (showDeleted) {
@@ -69,8 +67,9 @@ export function Document({ project, cuts, time, selected, filter, showDeleted, o
         continue;
       }
       out.push({ type: "word", i });
+      const pause = pauses.get(i);
+      if (pause) out.push({ type: "cut", cut: pause });
     }
-    while (pauses[pi]) out.push({ type: "cut", cut: pauses[pi++]! });
     return out;
   }, [project.words, cuts, showDeleted]);
 
@@ -161,9 +160,6 @@ export function Document({ project, cuts, time, selected, filter, showDeleted, o
           );
         }), items, sel)}
       </div>
-      <p className="mx-auto mt-6 max-w-[700px] text-xs text-muted">
-        Glisser sur le texte pour le sélectionner, puis le retirer ou le corriger dans la colonne de droite (⌫ retire, ← → déplacent, Maj étend). Clic : aller au mot.
-      </p>
     </div>
   );
 }

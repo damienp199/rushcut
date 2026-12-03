@@ -4,7 +4,7 @@ import { parseProject } from "./project";
 
 const project = () =>
   parseProject({
-    version: 1,
+    version: 2,
     source: "/x.mp4",
     duration: 10,
     width: 720,
@@ -28,11 +28,13 @@ describe("passe de montage Claude", () => {
   it("une nouvelle passe remplace les coupes de Claude mais garde les coupes manuelles", () => {
     const p = project();
     p.words[9]!.cut = true; // coupe manuelle
-    applyEdit(p, { cuts: [{ from: 2, to: 3, type: "digression", reason: "" }], keepPauses: ["P0"] });
-    expect(p.silences[0]!.cut).toBe(false);
+    p.words[0]!.end = 0.5; // blanc de 0,5 s après m0
+    applyEdit(p, { cuts: [{ from: 2, to: 3, type: "digression", reason: "" }], keepPauses: ["P0", "P5"] });
+    expect(p.words[0]!.hold).toBe("claude");
+    expect(p.words[5]!.hold).toBeUndefined(); // 0,1 s : pause naturelle, rien à garder
     applyEdit(p, { cuts: [] });
     expect(p.words.map((w) => w.cut)).toEqual([false, false, false, false, false, false, false, false, false, true]);
-    expect(p.silences[0]!.cut).toBe(true);
+    expect(p.words[0]!.hold).toBeUndefined();
   });
 
   it("accepte l'ancien format [début, fin] et ignore les plages invalides", () => {
@@ -45,7 +47,7 @@ describe("passe de montage Claude", () => {
 describe("correction du texte", () => {
   const proj = () =>
     parseProject({
-      version: 1,
+      version: 2,
       source: "/x.mp4",
       duration: 10,
       width: 720,
@@ -53,11 +55,10 @@ describe("correction du texte", () => {
       words: [
         { text: " il", start: 0, end: 1 },
         { text: " flot", start: 1, end: 2 },
-        { text: " vient", start: 2, end: 3 },
+        { text: " vient", start: 2, end: 3, endOffset: 50 },
         { text: " vite", start: 3, end: 4, cut: true },
       ],
       silences: [],
-      adjust: { w3: { start: 10, end: 0 } },
     });
 
   it("remplace mot pour mot sans changer les temps", () => {
@@ -67,12 +68,12 @@ describe("correction du texte", () => {
     expect([p.words[1]!.start, p.words[1]!.end]).toEqual([1, 2]);
   });
 
-  it("redécoupe plusieurs mots sur la même durée et décale les réglages suivants", () => {
+  it("redécoupe plusieurs mots sur la même durée et garde les frontières réglées", () => {
     const p = proj();
     correctText(p, 1, 2, "flow arrive ensuite");
     expect(p.words.map((w) => w.text.trim())).toEqual(["il", "flow", "arrive", "ensuite", "vite"]);
     expect(p.words[1]!.start).toBe(1);
     expect(p.words[3]!.end).toBe(3);
-    expect(Object.keys(p.adjust)).toEqual(["w4"]);
+    expect(p.words[3]!.endOffset).toBe(50);
   });
 });

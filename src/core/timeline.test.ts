@@ -4,7 +4,7 @@ import { captions, removedIntervals, segments, skipTarget, toOutput } from "./ti
 
 const base = (over: Record<string, unknown> = {}) =>
   parseProject({
-    version: 1,
+    version: 2,
     source: "/x.mp4",
     duration: 10,
     width: 720,
@@ -53,17 +53,26 @@ describe("timeline", () => {
     expect(captions(p, segs).flatMap((c) => c.words.map((w) => w.text))).not.toContain("euh");
   });
 
-  it("un mot coupé emporte la moitié de l'espace avec ses voisins", () => {
-    const p = base({ silences: [] });
-    p.words[1]!.cut = true; // « à » 1–1.2, voisins « Bonjour » (fin 1) et « tous. » (début 1.2)
+  it("un mot retiré : ses voisins gardent chacun la moitié de l'air, prise dans leur blanc", () => {
+    const p = base();
+    p.words[1]!.cut = true; // « à » 1–1,2, voisins « Bonjour » (fin 0,9) et « tous. » (début 1,3)
     p.words[0]!.end = 0.9;
     p.words[2]!.start = 1.3;
-    expect(removedIntervals(p)).toEqual([{ start: 0.95, end: 1.25 }]);
+    expect(removedIntervals(p)[1]).toEqual({ start: expect.closeTo(0.98, 5), end: expect.closeTo(1.22, 5) });
   });
 
-  it("un blanc gardé n'est pas coupé", () => {
+  it("une frontière réglée retire le début ou la fin d'un mot", () => {
     const p = base();
-    p.silences[1]!.cut = false;
+    p.words[0]!.startOffset = 200;
+    p.words[2]!.endOffset = -300;
+    const r = removedIntervals(p);
+    expect(r[0]!.end).toBeCloseTo(0.62);
+    expect(r[1]!.start).toBeCloseTo(1.78);
+  });
+
+  it("un blanc gardé n'est pas retiré", () => {
+    const p = base();
+    p.words[2]!.hold = "user";
     expect(segments(p)).toHaveLength(1);
   });
 
@@ -85,7 +94,7 @@ describe("timeline", () => {
     const words = Array.from({ length: 20 }, (_, i) => ({ text: ` m${i}`, start: i, end: i + 0.3 }));
     // Un blanc entre chaque mot → un segment par mot (~0,46 s), puis un long segment final.
     const silences = words.slice(0, 19).map((w, i) => ({ start: w.end, end: i + 1 }));
-    const p = parseProject({ version: 1, source: "/x.mp4", duration: 25, width: 720, height: 1280, words, silences });
+    const p = parseProject({ version: 2, source: "/x.mp4", duration: 25, width: 720, height: 1280, words, silences });
     const segs = segments(p);
     const changes = segs.filter((s, i) => i > 0 && s.zoomed !== segs[i - 1]!.zoomed);
     expect(changes.length).toBeLessThanOrEqual(1);

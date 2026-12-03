@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { cutIntervals, cutList } from "./cutlist";
+import { cutList } from "./cutlist";
 import { parseProject } from "./project";
 import { removedIntervals } from "./timeline";
 
 const project = () =>
   parseProject({
-    version: 1,
+    version: 2,
     source: "/x.mp4",
     duration: 10,
     width: 720,
@@ -22,34 +22,38 @@ const project = () =>
   });
 
 describe("coupes-objets", () => {
-  it("regroupe les mots coupés de même origine et liste les blancs", () => {
+  it("regroupe les mots retirés de même origine et liste les blancs entre mots gardés", () => {
     const cuts = cutList(project());
-    expect(cuts.map((c) => [c.key, c.kind, c.text, c.suggested])).toEqual([
-      ["w1", "tic", "euh en", true],
-      ["s0", "pause", "", false],
+    expect(cuts.map((c) => [c.key, c.kind, c.text, c.suggested, c.left, c.right])).toEqual([
+      ["w1", "tic", "euh en", true, 0, 3],
+      ["g3", "pause", "", false, 3, 4],
     ]);
-    // La coupe de mots emporte la moitié de l'espace avec ses voisins.
-    expect(cuts[0]!.start).toBeCloseTo(1.1);
-    expect(cuts[0]!.end).toBeCloseTo(1.7);
+    // Chaque mot gardé garde la moitié de l'air, prise dans son propre blanc.
+    expect(cuts[0]!.start).toBeCloseTo(1.06);
+    expect(cuts[0]!.end).toBeCloseTo(1.74);
+    expect(cuts[1]!.start).toBeCloseTo(2.56);
+    expect(cuts[1]!.end).toBeCloseTo(3.94);
   });
 
-  it("applique les réglages manuels : décalages et air imposé", () => {
+  it("suit les frontières réglées à la main", () => {
     const p = project();
-    p.adjust["w1"] = { start: -20, end: 30 };
-    p.adjust["s0"] = { start: 0, end: 0, air: "phrase", fade: 50 };
-    const [w, s] = cutList(p);
-    expect(w!.start).toBeCloseTo(1.08);
-    expect(w!.end).toBeCloseTo(1.73);
-    expect(s!.start).toBeCloseTo(2.65);
-    expect(s!.end).toBeCloseTo(3.85);
-    expect(cutIntervals(p)[1]!.fade).toBeCloseTo(0.05);
-    expect(removedIntervals(p)).toHaveLength(2);
+    p.words[0]!.endOffset = -20;
+    p.words[3]!.startOffset = 30;
+    const [w] = cutList(p);
+    expect(w!.start).toBeCloseTo(1.04);
+    expect(w!.end).toBeCloseTo(1.77);
   });
 
   it("un blanc gardé reste listé mais n'est pas retiré", () => {
     const p = project();
-    p.silences[0]!.cut = false;
-    expect(cutList(p).find((c) => c.key === "s0")!.active).toBe(false);
-    expect(removedIntervals(p)).toHaveLength(1);
+    p.words[3]!.hold = "user";
+    expect(cutList(p).find((c) => c.key === "g3")!.active).toBe(false);
+    expect(removedIntervals(p)).toHaveLength(2);
+  });
+
+  it("des mots retirés en début de vidéo sont listés", () => {
+    const p = project();
+    p.words[0]!.cut = true;
+    expect(cutList(p)[0]).toMatchObject({ key: "w0", kind: "manuel", left: -1, right: 3, start: 0 });
   });
 });

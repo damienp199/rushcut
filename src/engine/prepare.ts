@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { envelope, MIN_CUT_SILENCE, refineWordBoundaries, silencesFromSpeech } from "../core/cuts";
+import { envelope, refineWordBoundaries, silencesFromSpeech } from "../core/cuts";
 import { Project, type Silence, type Word } from "../core/project";
 import { alignWords } from "./align";
 import { recoverGaps } from "./recover";
@@ -57,7 +57,7 @@ export async function prepare(source: string, opts: PrepareOptions): Promise<Pro
   }
 
   const project = Project.parse({
-    version: 1,
+    version: 2,
     source,
     duration,
     width,
@@ -125,7 +125,7 @@ async function transcribe(wav: string, dir: string, model: string, language: str
     .map((w, i, all) => {
       const start = Math.max(0, w.start - DTW_LATENCY);
       const next = all[i + 1]?.start ?? start + 0.5;
-      return { text: w.text, start, end: Math.min(next - 0.05, start + 1.2), cut: false, breakAfter: false, emphasis: false, recovered: false, accepted: false };
+      return { text: w.text, start, end: Math.min(next - 0.05, start + 1.2), cut: false, breakAfter: false, emphasis: false, recovered: false, accepted: false, startOffset: 0, endOffset: 0 };
     })
     .map((w) => ({ ...w, end: Math.max(w.end, w.start + 0.08) }));
 }
@@ -139,7 +139,7 @@ async function detectSilences(wav: string, duration: number, vadModel: string): 
     end: Number(m[2]) / 100,
   }));
   const env = envelope(readPcm16(wav), 16000);
-  return silencesFromSpeech(speech, env, duration).map((s) => ({ ...s, cut: s.end - s.start >= MIN_CUT_SILENCE }));
+  return silencesFromSpeech(speech, env, duration);
 }
 
 /** Échantillons d'un WAV PCM 16 bits (cherche le bloc « data »). */

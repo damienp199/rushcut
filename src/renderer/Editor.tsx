@@ -1,18 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { cutList } from "../core/cutlist";
+import { keptBounds } from "../core/bounds";
+import { cutList, type Cut } from "../core/cutlist";
 import { isEnhanced, playbackSource, type Project } from "../core/project";
 import { FPS } from "../core/style";
 import { montageKey, outputDuration, segments, toOutput } from "../core/timeline";
 import type { Issue } from "../core/verify";
+import { Cadrage } from "./Cadrage";
 import { Document, type CutFilter } from "./Document";
-import { Inspector } from "./Inspector";
-import { ClaudeBar, ExportPanel, Minimap, StylePanel } from "./Panels";
+import { ClaudeBar, ExportPanel, Minimap, VideoSettings } from "./Panels";
 import { Preview, type PreviewHandle } from "./Preview";
-import { Raccord } from "./Raccord";
+import { SelectionPanel } from "./SelectionPanel";
 
 const api = window.rushcut;
 const fmt = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
-type Mode = "montage" | "style" | "export";
+type Mode = "montage" | "export";
 
 interface Props {
   initial: Project;
@@ -23,9 +24,9 @@ interface Props {
 }
 
 /**
- * L'écran de montage. Trois modes : Montage (le texte, les coupes, leur réglage fin), Style (apparence),
- * Export. En Montage : aperçu à gauche, document au centre, inspecteur de la coupe sélectionnée à droite,
- * éditeur de raccord et vue d'ensemble sous le document.
+ * L'écran de montage. Deux modes : Montage et Export. À gauche, ce qui vaut pour toute la vidéo (aperçu,
+ * accroche, zoom, look) ; au centre le texte ; en bas la sélection côté audio (action, écoute, boucle,
+ * frontières des mots) ; à droite la sélection côté texte (correction, sous-titres).
  */
 export function Editor({ initial, title, listOpen, onToggleList, onRendered }: Props) {
   const [project, setProject] = useState(initial);
@@ -35,6 +36,8 @@ export function Editor({ initial, title, listOpen, onToggleList, onRendered }: P
   const [sel, setSel] = useState<[number, number] | null>(null);
   const [filter, setFilter] = useState<CutFilter>("all");
   const [showDeleted, setShowDeleted] = useState(false);
+  const [loop, setLoop] = useState(false);
+  const [rate, setRate] = useState(1);
   const [render, setRender] = useState<{ progress: number; output?: string; issues?: Issue[]; error?: string } | null>(null);
   const history = useRef<Project[]>([]);
   const future = useRef<Project[]>([]);
@@ -42,6 +45,7 @@ export function Editor({ initial, title, listOpen, onToggleList, onRendered }: P
   const saveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const selRef = useRef<[number, number] | null>(null);
   const wordCount = useRef(0);
+  const removeRef = useRef<() => void>(() => {});
 
   const segs = useMemo(() => segments(project), [project]);
   const cuts = useMemo(() => cutList(project), [project]);
@@ -51,10 +55,12 @@ export function Editor({ initial, title, listOpen, onToggleList, onRendered }: P
   const cut =
     cuts.find((c) => c.key === selected) ??
     (sel ? (cuts.find((c) => c.words && sel[0] >= c.words[0] && sel[1] <= c.words[1]) ?? null) : null);
+  const selAllCut = sel ? project.words.slice(sel[0], sel[1] + 1).every((w) => w.cut) : false;
+  const bandTarget = { sel, cut: sel && !selAllCut ? null : cut };
   const media = playbackSource(project);
 
   // Montage continu : regénéré (~10 s) quand les coupes changent ; l'aperçu le lit d'un trait.
-  const key = montageKey(media, segs, FPS, project);
+  const key = montageKey(media, segs, FPS);
   const [montage, setMontage] = useState<{ key: string; url: string } | null>(null);
   const [assembling, setAssembling] = useState(false);
   useEffect(() => {
@@ -141,20 +147,18 @@ export function Editor({ initial, title, listOpen, onToggleList, onRendered }: P
         e.preventDefault();
         preview.current?.toggle();
       }
-      // ⌫ / Suppr coupe toujours la sélection (jamais l'inverse) ; on remet avec « Remettre » ou ⌘Z.
+      // ⌘L : boucle sur la sélection ; L : vitesse ×2 (à nouveau : ×1).
+      if (e.key.toLowerCase() === "l" && e.metaKey) {
+        e.preventDefault();
+        setLoop((v) => !v);
+      } else if (e.key.toLowerCase() === "l" && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        e.preventDefault();
+        setRate((r) => (r === 1 ? 2 : 1));
+      }
+      // ⌫ / Suppr retire toujours la sélection (jamais l'inverse) ; on remet avec « Remettre » ou ⌘Z.
       if ((e.key === "Backspace" || e.key === "Delete") && selRef.current) {
         e.preventDefault();
-        const [a, b] = selRef.current;
-        update((p) => {
-          for (const w of p.words.slice(a, b + 1)) {
-            if (w.cut) continue;
-            w.cut = true;
-            delete w.cutType;
-            delete w.cutReason;
-            w.accepted = false;
-          }
-          return p;
-        });
+        removeRef.current();
       }
       // ← → : sélection mot par mot ; Maj : étendre.
       if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && selRef.current) {
@@ -176,6 +180,7 @@ export function Editor({ initial, title, listOpen, onToggleList, onRendered }: P
       if (e.key === "Escape") {
         setSel(null);
         setSelected(null);
+        setLoop(false);
       }
       if (e.key === "z" && e.metaKey) {
         e.preventDefault();
@@ -187,35 +192,82 @@ export function Editor({ initial, title, listOpen, onToggleList, onRendered }: P
     return () => window.removeEventListener("keydown", onKey);
   }, [undo, redo, update]);
 
-  const onAdjust = (field: "start" | "end", ms: number) => {
-    if (!cut) return;
-    update((p) => {
-      const cur = p.adjust[cut.key] ?? { start: 0, end: 0 };
-      p.adjust[cut.key] = { ...cur, [field]: ms };
-      return p;
-    });
-  };
+  // Intervalle écouté et bouclé, en temps de sortie : la sélection, ou le raccord d'un passage retiré.
+  const bounds = useMemo(() => keptBounds(project), [project]);
+  const range = useMemo(() => {
+    const n = project.words.length;
+    const target: Cut | null = bandTarget.cut;
+    if (sel && !selAllCut) {
+      const kept = [];
+      for (let i = sel[0]; i <= sel[1]; i++) if (!project.words[i]!.cut) kept.push(i);
+      return { from: toOutput(segs, bounds[kept[0]!]!.start), to: toOutput(segs, bounds[kept[kept.length - 1]!]!.end) };
+    }
+    if (!target) return null;
+    const from = target.left >= 0 ? bounds[target.left]!.start : target.start;
+    const to = target.right < n ? bounds[target.right]!.end : target.end;
+    return { from: toOutput(segs, from), to: Math.max(toOutput(segs, from) + 0.2, toOutput(segs, to)) };
+  }, [project, segs, bounds, sel, selAllCut, bandTarget.cut?.key]);
+  const rangeKey = range ? `${range.from.toFixed(3)}-${range.to.toFixed(3)}` : "";
+  useEffect(() => {
+    if (!range) setLoop(false);
+    preview.current?.loop(loop && range ? range : null);
+  }, [loop, rangeKey]);
+
   const listen = () => {
-    if (!cut) return;
-    const at = toOutput(segs, cut.active ? cut.start : cut.baseStart);
-    preview.current?.playRange(Math.max(0, at - 2), at + 2);
+    if (loop) return preview.current?.toggle();
+    if (range) preview.current?.playRange(range.from, range.to + 0.1);
   };
   const selectCut = (k: string) => {
     setSelected(k);
     const c = cuts.find((x) => x.key === k);
     setSel(c?.words ?? null);
-    if (c) preview.current?.seek(Math.max(0, c.baseStart - 1));
+    if (c) preview.current?.seek(Math.max(0, c.start - 1));
   };
   const selectWords = (s: [number, number] | null) => {
     setSel(s);
     setSelected(null);
   };
-  const listenSelection = () => {
+  const remove = () => {
     if (!sel) return;
-    const w = project.words;
-    if (w.slice(sel[0], sel[1] + 1).every((x) => x.cut)) return listen();
-    preview.current?.playRange(toOutput(segs, w[sel[0]]!.start), toOutput(segs, w[sel[1]]!.end) + 0.2);
+    const [a, b] = sel;
+    update((p) => {
+      for (const w of p.words.slice(a, b + 1)) {
+        if (w.cut) continue;
+        w.cut = true;
+        delete w.cutType;
+        delete w.cutReason;
+        w.accepted = false;
+      }
+      return p;
+    });
   };
+  const restore = ([a, b]: [number, number]) =>
+    update((p) => {
+      for (let i = a; i <= b; i++) {
+        const w = p.words[i]!;
+        w.cut = false;
+        delete w.cutType;
+        delete w.cutReason;
+        w.accepted = false;
+      }
+      return p;
+    });
+  const accept = (c: Cut) =>
+    update((p) => {
+      if (c.words) for (let i = c.words[0]; i <= c.words[1]; i++) p.words[i]!.accepted = true;
+      return p;
+    });
+  const hold = (c: Cut, on: boolean) =>
+    update((p) => {
+      const w = p.words[c.left];
+      if (w) {
+        if (on) w.hold = "user";
+        else delete w.hold;
+      }
+      return p;
+    });
+
+  removeRef.current = remove;
 
   const doRender = async () => {
     setMode("export");
@@ -258,9 +310,9 @@ export function Editor({ initial, title, listOpen, onToggleList, onRendered }: P
           <span className="badge whitespace-nowrap">−{Math.round(removed)} s</span>
         </div>
         <nav aria-label="Modes" className="no-drag segs" role="tablist">
-          {(["montage", "style", "export"] as Mode[]).map((m) => (
+          {(["montage", "export"] as Mode[]).map((m) => (
             <button key={m} role="tab" className="seg px-4" aria-selected={mode === m} onClick={() => setMode(m)}>
-              {m === "montage" ? "Montage" : m === "style" ? "Style" : "Export"}
+              {m === "montage" ? "Montage" : "Export"}
             </button>
           ))}
         </nav>
@@ -283,15 +335,14 @@ export function Editor({ initial, title, listOpen, onToggleList, onRendered }: P
 
       <div className="flex min-h-0 flex-1">
         {/* Aperçu */}
-        <section aria-label="Aperçu" className="flex w-[300px] shrink-0 flex-col gap-3 overflow-y-auto border-r border-line bg-sunken p-4">
-          {src && <Preview ref={preview} project={project} segs={segs} src={src} montage={montageUrl} onTime={setTime} />}
+        <section aria-label="Vidéo" className="flex w-[280px] shrink-0 flex-col gap-3 overflow-y-auto border-r border-line bg-sunken p-4">
+          {src && <Preview ref={preview} project={project} segs={segs} src={src} montage={montageUrl} onTime={setTime} rate={rate} />}
           <div className="flex items-center gap-2 tabular-nums">
             <span>{fmt(toOutput(segs, time))}</span>
             <span className="text-muted">/ {fmt(total)}</span>
+            {(!montageUrl || assembling) && <span className="ml-auto h-2 w-2 animate-pulse rounded-full bg-faint" title="Assemblage de l'aperçu…" />}
           </div>
-          {!montageUrl && <p className="m-0 text-xs text-muted">{assembling ? "Assemblage de l'aperçu fluide…" : "Aperçu provisoire, le temps d'assembler le montage."}</p>}
-          {enhancing && <p className="m-0 text-xs text-muted">Application du look « {project.settings.look} »… (environ 1 min)</p>}
-          <p className="m-0 text-xs text-muted">Espace : lecture · choisir un passage retiré place la lecture juste avant.</p>
+          <VideoSettings project={project} update={update} enhancing={enhancing} />
         </section>
 
         {/* Centre */}
@@ -330,27 +381,40 @@ export function Editor({ initial, title, listOpen, onToggleList, onRendered }: P
                 onSel={selectWords}
                 seek={(t) => preview.current?.seek(t)}
               />
-              {cut && <Raccord source={project.source} cut={cut} onAdjust={onAdjust} />}
+              {(sel || cut) && (
+                <Cadrage
+                  project={project}
+                  target={bandTarget}
+                  update={update}
+                  onRemove={remove}
+                  onRestore={restore}
+                  onAccept={accept}
+                  onHold={hold}
+                  onListen={listen}
+                  loop={loop}
+                  onToggleLoop={() => setLoop((v) => !v)}
+                  rate={rate}
+                  onRate={setRate}
+                />
+              )}
               <div className="pt-3">
                 <Minimap duration={project.duration} cuts={cuts} time={time} selected={selected} onSelect={selectCut} />
               </div>
               <ClaudeBar project={project} update={update} onEdited={(p) => setProject(p)} />
             </>
           )}
-          {mode === "style" && <StylePanel project={project} update={update} enhancing={enhancing} />}
           {mode === "export" && <ExportPanel duration={total} render={render} onRender={doRender} onSeek={(t) => preview.current?.seek(t)} />}
         </div>
 
         {mode === "montage" && (
-          <Inspector
+          <SelectionPanel
             project={project}
+            segs={segs}
             sel={sel}
-            cut={cut}
+            time={time}
             update={update}
-            onListen={listen}
-            onListenSelection={listenSelection}
-            onAdjust={onAdjust}
-            onCutSelection={() => setSelected(null)}
+            onClear={() => (setSel(null), setSelected(null))}
+            onSeek={(t) => preview.current?.seek(t)}
           />
         )}
       </div>

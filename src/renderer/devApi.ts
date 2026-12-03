@@ -24,7 +24,7 @@ if (!("rushcut" in window)) {
     reveal: async () => {},
     openWorkspace: async () => {},
     enhance: async (p: Project) => p,
-    montage: async (p: Project) => ({ key: montageKey(playbackSource(p), segments(p), FPS, p), url: "/montage.mp4" }),
+    montage: async (p: Project) => ({ key: montageKey(playbackSource(p), segments(p), FPS), url: "/montage.mp4" }),
     autoEdit: async (p: Project) => p,
     askClaude: async () => "(mode développement : Claude n'est pas appelé)",
     onProjectChanged: noop,
