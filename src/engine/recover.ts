@@ -9,6 +9,8 @@ import { run } from "./run";
 const MIN_TRANSCRIBE = 0.5;
 /** Trou non confirmé à partir duquel on suppose un bredouillement (s). */
 const MIN_STAMMER = 0.8;
+/** Au-delà, un mot du trou identique à son voisin n'est pas un débord du voisin mais une reprise (s). */
+const MAX_WIDEN = 0.35;
 /** Confiance moyenne minimale d'un segment retrouvé. */
 const MIN_CONFIDENCE = 0.5;
 /** Textes que Whisper invente sur du quasi-silence (génériques de sous-titres de ses données d'entraînement). */
@@ -31,7 +33,8 @@ export async function recoverGaps(words: Word[], silences: Interval[], wav: stri
   // Contre-écoute : un passage récupéré n'est fiable que s'il se confirme en contexte. Chaque trou est réécouté
   // avec 2 mots transcrits de chaque côté ; on garde les mots récupérés entendus EN PLUS des voisins.
   // Cas typiques écartés : le même mot que le voisin (l'alignement l'avait placé trop serré, le trou contient
-  // son début ou sa fin) ou un texte inventé sur un souffle. Un mot écarté identique au voisin élargit ce voisin.
+  // son début ou sa fin) ou un texte inventé sur un souffle. Un mot écarté identique au voisin élargit ce voisin
+  // si le trou est court ; long, c'est une reprise (« automati- automatiser ») : gardée comme mot récupéré.
   const sorted = [...words].sort((x, y) => x.start - y.start);
   const checks: { gap: number; clip: Interval; prev: Word[]; next: Word[]; tokens: string[] }[] = [];
   gaps.forEach((g, i) => {
@@ -53,13 +56,15 @@ export async function recoverGaps(words: Word[], silences: Interval[], wav: stri
       ];
       const matched = weightedMatch(seq, h);
       kept[c.gap] = c.tokens.filter((_, j) => matched[c.prev.length + j]);
-      // Mot écarté identique au voisin : c'est le voisin, élargi pour couvrir le trou.
-      const dropped = c.tokens.filter((_, j) => !matched[c.prev.length + j]).map(norm);
+      const dropped = c.tokens.filter((_, j) => !matched[c.prev.length + j]);
       const g = gaps[c.gap]!;
       const first = c.next[0];
       const last = c.prev[c.prev.length - 1];
-      if (first && dropped.includes(norm(first.text))) first.start = Math.min(first.start, g.start);
-      else if (last && dropped.includes(norm(last.text))) last.end = Math.max(last.end, g.end);
+      const same = (w: Word | undefined) => (w ? dropped.find((t) => norm(t) === norm(w.text)) : undefined);
+      const neighbour = same(first) ? first : same(last) ? last : undefined;
+      if (neighbour && g.end - g.start > MAX_WIDEN) kept[c.gap]!.push(same(neighbour)!);
+      else if (neighbour === first) first!.start = Math.min(first!.start, g.start);
+      else if (neighbour === last) last!.end = Math.max(last!.end, g.end);
     });
   }
   gaps.forEach((_, i) => {
