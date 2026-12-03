@@ -1,3 +1,4 @@
+import { reference, type Reference } from "../core/learning";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, extname, join, relative, sep } from "node:path";
@@ -82,3 +83,17 @@ export function saveProject(project: Project): void {
 }
 
 export { basename };
+
+/** Photo des décisions de la passe Claude (core/learning.ts), à côté du projet. */
+export function referenceFile(source: string): string {
+  return join(projectDir(source), "reference.json");
+}
+
+export function saveReference(project: Project): void {
+  writeFileSync(referenceFile(project.source), JSON.stringify(reference(project), null, 2));
+}
+
+export function loadReference(source: string): Reference | null {
+  const f = referenceFile(source);
+  return existsSync(f) ? (JSON.parse(readFileSync(f, "utf8")) as Reference) : null;
+}

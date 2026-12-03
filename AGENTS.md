@@ -27,6 +27,7 @@ App Electron de montage vidéo simple : vidéo brute → coupes, sous-titres ani
 - `pnpm start` : construire et lancer l'app.
 - `pnpm dev:ui` : l'interface seule dans un navigateur (http://localhost:5199), avec `renderer/devApi.ts` qui simule l'app à partir de `dev-public/` (hors git : `dev-fixture.json` = un projet.json, `montage.mp4` = une vidéo).
 - `pnpm test`, `pnpm typecheck` : à lancer après chaque modification.
+- `pnpm tsx src/cli.ts bilan` : ce que l'utilisateur corrige (frontières réglées, coupes de Claude remises, coupes manuelles, sous-titres changés depuis la passe Claude, `reference.json`) ; sert à régler le raccord et la passe Claude.
 - `pnpm prepare-video <vidéo>`, `pnpm render-video <vidéo>`, `pnpm tsx src/cli.ts auto <vidéo>` : pipeline sans interface.
 
 ## Pièges

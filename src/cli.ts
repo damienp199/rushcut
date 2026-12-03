@@ -11,7 +11,8 @@ import { prepare } from "./engine/prepare";
 import { render } from "./engine/render";
 import { join } from "node:path";
 import { refineWordBoundaries } from "./core/cuts";
-import { loadProject, projectDir, saveProject } from "./engine/workspace";
+import { listVideos, loadProject, loadReference, projectDir, saveProject } from "./engine/workspace";
+import { corrections, summary } from "./core/learning";
 
 // Usage : pnpm prepare-video <vidéo> | pnpm render-video <vidéo> | tsx src/cli.ts auto <vidéo>
 const [command, file] = process.argv.slice(2);
@@ -19,7 +20,7 @@ if (!command || !file) {
   console.error("Usage : tsx src/cli.ts prepare|render <chemin de la vidéo brute>");
   process.exit(1);
 }
-const source = resolve(file);
+const source = resolve(file ?? ".");
 
 if (command === "prepare") {
   const p = await prepare(source, { model: modelPath(process.cwd()), repoRoot: process.cwd(), vadModel: vadModelPath(process.cwd()), onStep: (s) => console.log(`• ${s}`) });
@@ -53,6 +54,12 @@ if (command === "prepare") {
   refineWordBoundaries(p.words, p.silences);
   saveProject(p);
   console.log(`${p.words.length} mots recalés`);
+} else if (command === "bilan") {
+  // Ce que l'utilisateur a corrigé, sur toutes les vidéos préparées (core/learning.ts).
+  const all = listVideos()
+    .filter((v) => v.status !== "brut")
+    .map((v) => corrections(loadProject(v.source), loadReference(v.source)));
+  console.log(`${all.length} vidéos\n${summary(all)}`);
 } else if (command === "raccord") {
   // Rattrape les bords de mots mangés par l'alignement (core/raccord.ts) sur un projet existant ;
   // les frontières réglées à la main restent à leur place.

@@ -3,7 +3,7 @@ import { applyEdit, type EditResponse, type EditStats } from "../core/editing";
 import type { Project } from "../core/project";
 import { outputDuration, segments } from "../core/timeline";
 import { run } from "./run";
-import { projectDir, saveProject } from "./workspace";
+import { projectDir, saveProject, saveReference } from "./workspace";
 
 export type AutoEditResult = EditStats;
 
@@ -62,5 +62,7 @@ export async function autoEdit(p: Project): Promise<AutoEditResult> {
   const response = JSON.parse(answer.slice(answer.indexOf("{"), answer.lastIndexOf("}") + 1)) as EditResponse;
   const stats = applyEdit(p, response);
   saveProject(p);
+  // Photo de ce que Claude a décidé : le bilan des corrections la compare à ce que l'utilisateur garde.
+  saveReference(p);
   return stats;
 }
