@@ -4,6 +4,7 @@ import { envelope, MIN_CUT_SILENCE, refineWordBoundaries, silencesFromSpeech } f
 import { Project, type Silence, type Word } from "../core/project";
 import { alignWords } from "./align";
 import { recoverGaps } from "./recover";
+import { measurePitchJumps } from "./prosody";
 import { run } from "./run";
 import { projectDir, saveProject } from "./workspace";
 
@@ -44,6 +45,7 @@ export async function prepare(source: string, opts: PrepareOptions): Promise<Pro
 
   step("Détection des blancs");
   const silences = await detectSilences(wav, duration, opts.vadModel);
+  measurePitchJumps(silences, wav, duration);
   if (!aligned) refineWordBoundaries(words, silences);
 
   step("Récupération des passages non transcrits");

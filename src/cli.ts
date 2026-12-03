@@ -3,6 +3,7 @@ import { autoEdit } from "./engine/autoedit";
 import { enhance } from "./engine/enhance";
 import { alignWords } from "./engine/align";
 import { recoverGaps } from "./engine/recover";
+import { measurePitchJumps } from "./engine/prosody";
 import { modelPath, vadModelPath } from "./engine/config";
 import { prepare } from "./engine/prepare";
 import { render } from "./engine/render";
@@ -23,6 +24,13 @@ if (command === "prepare") {
   console.log("• Montage par Claude + amélioration image et son");
   const [r] = await Promise.all([autoEdit(p), enhance(p, process.cwd())]);
   console.log(`  ${r.breaks} coupures de sous-titres, ${r.cuts} mots coupés, ${r.keptPauses} pauses gardées, accroche : « ${r.hook} »\n  ${r.notes}`);
+} else if (command === "pitch") {
+  // Mesure les sauts d'intonation aux blancs d'un projet existant.
+  const p = loadProject(source);
+  measurePitchJumps(p.silences, join(projectDir(source), "audio.wav"), p.duration);
+  saveProject(p);
+  const jumps = p.silences.filter((s) => (s.pitchJump ?? 0) >= 4).length;
+  console.log(`${p.silences.length} blancs mesurés, ${jumps} raccords d'intonation difficiles`);
 } else if (command === "recover") {
   // Récupère la parole non transcrite d'un projet existant (les décisions de montage sont gardées).
   const p = loadProject(source);

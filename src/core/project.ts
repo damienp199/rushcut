@@ -30,6 +30,8 @@ export const Silence = z.object({
   cut: z.boolean().default(true),
   /** Blanc gardé par Claude (pour le rythme) : remis à zéro quand Claude repasse. */
   keptByClaude: z.boolean().optional(),
+  /** Écart de hauteur de voix (demi-tons) entre la fin de la parole avant ce blanc et sa reprise après. */
+  pitchJump: z.number().optional(),
 });
 export type Silence = z.infer<typeof Silence>;
 
@@ -46,6 +48,10 @@ export const Settings = z.object({
    * 0,06 s de chaque côté (0,12 s d'air) garde un rythme naturel. Les bords sont déjà sur le point le plus calme.
    */
   padding: z.number().default(0.06),
+  /** Air gardé quand un blanc coupé suit une fin de phrase (s) : l'intonation se « remet à zéro ». */
+  pauseSentence: z.number().default(0.3),
+  /** Air gardé après une virgule ou une pause logique (s). */
+  pauseComma: z.number().default(0.2),
   /** Zoom alterné à chaque coupe (masque les jump cuts). */
   zoom: z.boolean().default(true),
   zoomScale: z.number().default(1.12),

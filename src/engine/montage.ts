@@ -6,8 +6,11 @@ import { frameSegments, montageKey, segments } from "../core/timeline";
 import { run } from "./run";
 import { projectDir } from "./workspace";
 
-/** Fondu enchaîné du son à chaque coupe (s). */
-const XF = 0.03;
+/** Fondu enchaîné quand la coupe tombe dans l'air d'un blanc / en pleine parole (s). */
+const XF_AIR = 0.1;
+const XF_SPEECH = 0.025;
+/** Niveau de la nappe d'ambiance sous la voix. */
+const BED_LEVEL = 0.7;
 
 export interface Montage {
   key: string;
@@ -17,21 +20,44 @@ export interface Montage {
 /**
  * Assemble les morceaux gardés en UNE vidéo continue (projets/<id>/montage-<clé>.mp4) :
  * l'aperçu la lit d'un trait (pas de bascule entre lecteurs à chaque coupe) et le rendu en part.
- * Vidéo coupée à l'image près ; son en fondu enchaîné de 30 ms à chaque coupe (chaque morceau déborde
- * de 15 ms de part et d'autre, la durée et la synchro restent exactes), volume normalisé.
+ * Vidéo coupée à l'image près ; son en fondu enchaîné adapté au raccord, nappe d'ambiance continue, volume normalisé.
  * Réutilisé tel quel si les coupes n'ont pas changé.
  */
+/** Assemblages en cours dans ce processus : une même demande répétée attend le même résultat. */
+const pending = new Map<string, Promise<Montage>>();
+
 export async function buildMontage(p: Project): Promise<Montage> {
+  const id = `${projectDir(p.source)}|${montageKey(playbackSource(p), segments(p), FPS)}`;
+  const running = pending.get(id);
+  if (running) return running;
+  const job = assemble(p).finally(() => pending.delete(id));
+  pending.set(id, job);
+  return job;
+}
+
+async function assemble(p: Project): Promise<Montage> {
   const dir = projectDir(p.source);
   const media = playbackSource(p);
   const segs = segments(p);
   const key = montageKey(media, segs, FPS);
   const file = join(dir, `montage-${key}.mp4`);
-  if (existsSync(file)) return { key, file };
+  // Réutilisé seulement s'il est lisible (un assemblage interrompu ou concurrent peut laisser un fichier cassé).
+  if (existsSync(file) && (await readable(file))) return { key, file };
 
   const parts = frameSegments(segs, FPS);
   if (parts.length === 0) throw new Error("Rien à monter : tout est coupé.");
   const n = parts.length;
+
+  // Fondu enchaîné adapté à chaque raccord : long (100 ms) quand la coupe tombe dans l'air d'un blanc,
+  // court (25 ms) quand elle tombe en pleine parole (mot coupé). Puissance constante (qsin) : pas de creux.
+  const inSilence = (t: number) => p.silences.some((s) => t >= s.start - 0.02 && t <= s.end + 0.02);
+  const xf = parts.map((part, i) => {
+    if (i === 0) return 0;
+    const prev = parts[i - 1]!;
+    const prevEnd = (prev.srcFrom + prev.to - prev.from) / FPS;
+    return inSilence(prevEnd) && inSilence(part.srcFrom / FPS) ? XF_AIR : XF_SPEECH;
+  });
+
   const graph = [
     `[0:v]fps=${FPS},split=${n}${parts.map((_, i) => `[v${i}]`).join("")}`,
     `[0:a]asplit=${n}${parts.map((_, i) => `[a${i}]`).join("")}`,
@@ -39,26 +65,36 @@ export async function buildMontage(p: Project): Promise<Montage> {
   let lead = 0;
   parts.forEach(({ from, to, srcFrom }, i) => {
     graph.push(`[v${i}]trim=start_frame=${srcFrom}:end_frame=${srcFrom + to - from},setpts=PTS-STARTPTS[vs${i}]`);
-    const start = Math.max(0, srcFrom / FPS - XF / 2);
+    // Chaque morceau déborde de la moitié du fondu de part et d'autre : durée et synchro restent exactes.
+    const start = Math.max(0, srcFrom / FPS - xf[i]! / 2);
     const pre = srcFrom / FPS - start;
     if (i === 0) lead = pre;
-    const len = pre + (to - from) / FPS + XF / 2;
+    const len = pre + (to - from) / FPS + (xf[i + 1] ?? 0) / 2;
     graph.push(`[a${i}]atrim=start=${start.toFixed(4)}:duration=${len.toFixed(4)},asetpts=PTS-STARTPTS[as${i}]`);
   });
   graph.push(`${parts.map((_, i) => `[vs${i}]`).join("")}concat=n=${n}:v=1:a=0[vout]`);
   let last = "as0";
   for (let i = 1; i < n; i++) {
-    graph.push(`[${last}][as${i}]acrossfade=d=${XF}:c1=tri:c2=tri[x${i}]`);
+    graph.push(`[${last}][as${i}]acrossfade=d=${xf[i]}:c1=qsin:c2=qsin[x${i}]`);
     last = `x${i}`;
   }
-  graph.push(
-    `[${last}]atrim=start=${lead.toFixed(4)},asetpts=PTS-STARTPTS,` +
-      `loudnorm=I=${p.settings.loudness}:TP=-1.5:LRA=11,aresample=48000[aout]`,
-  );
-  const graphFile = join(dir, "montage.txt");
+  graph.push(`[${last}]atrim=start=${lead.toFixed(4)},asetpts=PTS-STARTPTS[voice]`);
+
+  // Nappe d'ambiance continue sous la voix : les sauts de fond sonore d'un morceau à l'autre disparaissent.
+  const total = parts[n - 1]!.to / FPS;
+  const bed = await buildRoomTone(p, media, dir, total, `${process.pid}-${Date.now()}`);
+  if (bed) {
+    graph.push(`[1:a]volume=${BED_LEVEL}[bed]`, `[voice][bed]amix=inputs=2:duration=first:normalize=0[mix]`);
+    last = "mix";
+  } else last = "voice";
+  graph.push(`[${last}]loudnorm=I=${p.settings.loudness}:TP=-1.5:LRA=11,aresample=48000[aout]`);
+  // Fichiers intermédiaires uniques : un autre processus (app, ligne de commande) peut assembler en même temps.
+  const unique = `${process.pid}-${Date.now()}`;
+  const graphFile = join(dir, `montage-${unique}.txt`);
   writeFileSync(graphFile, graph.join(";\n"));
 
-  const tmp = join(dir, `montage-${key}.tmp.mp4`);
+  // Fichier temporaire unique : l'app et la ligne de commande peuvent assembler le même montage en même temps.
+  const tmp = join(dir, `montage-${key}.${unique}.tmp.mp4`);
   const encoder =
     process.platform === "darwin"
       ? ["-c:v", "h264_videotoolbox", "-b:v", "16M"]
@@ -66,6 +102,7 @@ export async function buildMontage(p: Project): Promise<Montage> {
   await run("ffmpeg", [
     "-v", "error", "-y",
     "-i", media,
+    ...(bed ? ["-i", bed] : []),
     "-/filter_complex", graphFile,
     "-map", "[vout]", "-map", "[aout]",
     ...encoder, "-pix_fmt", "yuv420p", "-g", String(FPS / 2),
@@ -76,5 +113,56 @@ export async function buildMontage(p: Project): Promise<Montage> {
   // Remplace atomiquement, puis supprime les anciens montages de ce projet.
   for (const f of readdirSync(dir)) if (/^montage-[0-9a-f]{8}\.mp4$/.test(f) && f !== `montage-${key}.mp4`) rmSync(join(dir, f), { force: true });
   await run("mv", [tmp, file]);
+  for (const f of [graphFile, bed]) if (f) rmSync(f, { force: true });
+  if (bed) rmSync(bed.replace(/\.wav$/, ".txt"), { force: true });
   return { key, file };
+}
+
+/**
+ * Nappe d'ambiance (« room tone ») : le fond sonore pris dans les blancs coupés de la vidéo elle-même
+ * (cœur des blancs, sans leurs bords), enchaîné en fondus de 200 ms jusqu'à couvrir toute la durée.
+ * Renvoie le fichier, ou null si la vidéo n'a pas assez de blanc exploitable.
+ */
+async function buildRoomTone(p: Project, media: string, dir: string, duration: number, unique: string): Promise<string | null> {
+  const pieces: { start: number; end: number }[] = [];
+  let got = 0;
+  for (const s of [...p.silences].filter((s) => s.start > 0 && s.end < p.duration).sort((a, b) => b.end - b.start - (a.end - a.start))) {
+    const start = s.start + 0.1;
+    const end = s.end - 0.1;
+    if (end - start < 0.3) break;
+    pieces.push({ start, end });
+    got += end - start;
+    if (got >= 3) break;
+  }
+  if (got < 0.6) return null;
+  const XFB = 0.2;
+  const unit = Math.max(0.1, got - XFB * pieces.length);
+  const repeats = Math.ceil(duration / unit) + 1;
+  const k = pieces.length * repeats;
+  const graph = [`[0:a]asplit=${k}${Array.from({ length: k }, (_, i) => `[r${i}]`).join("")}`];
+  for (let i = 0; i < k; i++) {
+    const piece = pieces[i % pieces.length]!;
+    graph.push(`[r${i}]atrim=${piece.start.toFixed(3)}:${piece.end.toFixed(3)},asetpts=PTS-STARTPTS[t${i}]`);
+  }
+  let last = "t0";
+  for (let i = 1; i < k; i++) {
+    graph.push(`[${last}][t${i}]acrossfade=d=${XFB}:c1=qsin:c2=qsin[y${i}]`);
+    last = `y${i}`;
+  }
+  graph.push(`[${last}]atrim=0:${(duration + 1).toFixed(2)}[bed]`);
+  const graphFile = join(dir, `ambiance-${unique}.txt`);
+  const out = join(dir, `ambiance-${unique}.wav`);
+  writeFileSync(graphFile, graph.join(";\n"));
+  await run("ffmpeg", ["-v", "error", "-y", "-i", media, "-/filter_complex", graphFile, "-map", "[bed]", "-ac", "1", out]);
+  return out;
+}
+
+/** Vrai si le fichier contient une piste vidéo lisible. */
+async function readable(file: string): Promise<boolean> {
+  try {
+    const { stdout } = await run("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=codec_name", "-of", "csv=p=0", file]);
+    return stdout.trim().length > 0;
+  } catch {
+    return false;
+  }
 }

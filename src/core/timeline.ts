@@ -1,4 +1,5 @@
 import type { Project } from "./project";
+import { pauseKept } from "./prosody";
 
 export interface Interval {
   start: number;
@@ -28,10 +29,11 @@ const MIN_KEEP = 0.12;
 
 /** Passages retirés de la source : blancs coupés (moins la marge) + mots coupés. */
 export function removedIntervals(p: Project): Interval[] {
-  const pad = p.settings.padding;
   const raw: Interval[] = [];
   for (const s of p.silences) {
     if (!s.cut) continue;
+    // Air gardé selon le raccord (fin de phrase, virgule, pleine phrase, saut d'intonation), moitié de chaque côté.
+    const pad = pauseKept(p, s) / 2;
     const start = s.start === 0 ? 0 : s.start + pad;
     const end = s.end >= p.duration ? p.duration : s.end - pad;
     if (end - start > MIN_CUT) raw.push({ start, end });
@@ -244,12 +246,15 @@ export function timedCaptions(p: Project, segs: Segment[]): TimedCaption[] {
   });
 }
 
+/** Version de l'assemblage du montage : l'incrémenter fait réassembler les montages en cache. */
+export const MONTAGE_VERSION = 2;
+
 /**
  * Empreinte du montage (fichier lu + bornes des segments) : change dès qu'une coupe change.
  * Sert à savoir si le fichier de montage continu (engine/montage.ts) est à jour.
  */
 export function montageKey(source: string, segs: Segment[], fps: number): string {
-  const text = source + "|" + frameSegments(segs, fps).map((f) => `${f.srcFrom}:${f.to - f.from}`).join(",");
+  const text = `${MONTAGE_VERSION}|${source}|` + frameSegments(segs, fps).map((f) => `${f.srcFrom}:${f.to - f.from}`).join(",");
   let h = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) {
     h ^= text.charCodeAt(i);

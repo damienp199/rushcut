@@ -9,7 +9,7 @@ const base = (over: Record<string, unknown> = {}) =>
     duration: 10,
     width: 720,
     height: 1280,
-    settings: { padding: 0.08 },
+    settings: { padding: 0.08, pauseSentence: 0.16, pauseComma: 0.16 },
     words: [
       { text: " Bonjour", start: 0.5, end: 1 },
       { text: " à", start: 1, end: 1.2 },
