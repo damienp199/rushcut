@@ -43,7 +43,7 @@ const FOLD = ["M2 12h6", "M22 12h-6", "M12 2v2", "M12 8v2", "M12 14v2", "M12 20v
 /** Durée d'un blanc inséré (s). */
 const NEW_BLANK = 0.15;
 /** En dessous, l'air entre deux mots n'est pas montré comme un blanc (s). */
-const MIN_BLANK = 0.02;
+const MIN_BLANK = 0.06;
 
 /** Un élément de la vidéo telle qu'elle se joue : la voix d'un mot, ou un blanc entre deux mots gardés. */
 type Brick =
@@ -216,14 +216,14 @@ export function Cadrage(props: Props) {
             ) : (
               <button
                 key={`b${b.i}`}
-                className={`absolute top-10 flex h-[110px] items-center justify-center border-y border-dashed ${picked === pairKey(b.i, b.k) ? "border-accent bg-accent-soft" : "border-faint bg-bg"}`}
+                className={`absolute top-10 flex h-[110px] items-center justify-center border-y border-dashed overflow-hidden ${picked === pairKey(b.i, b.k) ? "border-accent bg-accent-soft" : "border-faint bg-transparent"}`}
                 style={{ left: pct(b.out), width: pct(b.dur) }}
                 onClick={() => setPicked(pairKey(b.i, b.k))}
                 aria-label={`Blanc de ${secs(b.dur)}`}
-                title="Blanc"
+                title={`Blanc · ${secs(b.dur)}`}
               >
                 <span className="absolute inset-x-0.5 top-1/2 h-0.5 bg-line" />
-                <span className="relative bg-inherit px-0.5 text-[10px] tabular-nums text-faint">{secs(b.dur)}</span>
+                {b.dur / total >= 0.04 && <span className="relative px-0.5 text-[10px] tabular-nums text-faint">{secs(b.dur)}</span>}
               </button>
             ),
           )}
