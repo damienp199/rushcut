@@ -1,8 +1,6 @@
-import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { ENHANCE_VERSION, type Project } from "../core/project";
-import { run, runRaw } from "./run";
-import { projectDir, saveProject } from "./workspace";
+import type { Project } from "../core/project";
+import { runRaw } from "./run";
 
 /** Chemin pour un filtre ffmpeg (échappe ce qui casserait la syntaxe). */
 const filterPath = (p: string) => `'${p.replace(/\\/g, "/").replace(/'/g, "\\'").replace(/:/g, "\\:")}'`;
@@ -42,7 +40,7 @@ async function whiteBalance(source: string): Promise<[number, number, number]> {
   return avg.map((c) => 1 + 0.6 * (grey / Math.max(1, c) - 1)) as [number, number, number];
 }
 
-/** Son : graves coupés, débruitage RNNoise, voix égalisée, dé-esseur, compression. Le volume final est normalisé au rendu. */
+/** Son : graves coupés, débruitage RNNoise, voix égalisée, dé-esseur, compression. Le volume final est normalisé après. */
 function audioChain(repoRoot: string): string {
   return [
     "highpass=f=80",
@@ -54,31 +52,12 @@ function audioChain(repoRoot: string): string {
   ].join(",");
 }
 
-/**
- * Produit la version améliorée de la source (projets/<id>/source-<look>.mp4) et l'enregistre dans le projet.
- * Sur Mac, encodage matériel (rapide) ; ailleurs libx264.
- */
-export async function enhance(p: Project, repoRoot: string): Promise<Project> {
-  const dir = projectDir(p.source);
-  const out = join(dir, `source-${p.settings.look}-v${ENHANCE_VERSION}.mp4`);
-  const wb = await whiteBalance(p.source);
-  const graph = join(dir, "amelioration.txt");
-  writeFileSync(graph, `[0:v]${videoChain(p, repoRoot, wb)}[v];\n[0:a]${audioChain(repoRoot)}[a]`);
-  const encoder =
-    process.platform === "darwin"
-      ? ["-c:v", "h264_videotoolbox", "-b:v", "20M"]
-      : ["-c:v", "libx264", "-preset", "veryfast", "-crf", "16"];
-  await run("ffmpeg", [
-    "-v", "error", "-y",
-    "-i", p.source,
-    "-/filter_complex", graph,
-    "-map", "[v]", "-map", "[a]",
-    ...encoder, "-pix_fmt", "yuv420p",
-    "-c:a", "aac", "-b:a", "256k",
-    "-movflags", "+faststart",
-    out,
-  ]);
-  p.enhanced = { file: out, look: p.settings.look, version: ENHANCE_VERSION };
-  saveProject(p);
-  return p;
+/** Filtres de finition, appliqués à l'export seulement (ADR 0019) : l'édition lit la vidéo brute. */
+export interface Finish {
+  video: string;
+  audio: string;
+}
+
+export async function finishFilters(p: Project, repoRoot: string): Promise<Finish> {
+  return { video: videoChain(p, repoRoot, await whiteBalance(p.source)), audio: audioChain(repoRoot) };
 }

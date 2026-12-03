@@ -92,8 +92,6 @@ export const Project = z.object({
   hook: z.string().default(""),
   hookDuration: z.number().default(3),
   settings: Settings.default(Settings.parse({})),
-  /** Version améliorée de la source (image + son), utilisée par l'aperçu et le rendu ; et le look qu'elle porte. */
-  enhanced: z.object({ file: z.string(), look: Look, version: z.number().default(1) }).optional(),
   words: z.array(Word),
   silences: z.array(Silence),
 });
@@ -158,16 +156,4 @@ function migrate(json: unknown): unknown {
     words,
     silences: silences.map(({ start, end, pitchJump }) => ({ start, end, ...(pitchJump !== undefined && { pitchJump }) })),
   };
-}
-
-/** Fichier que l'aperçu et le rendu lisent : la source améliorée si elle porte le look choisi, sinon la brute. */
-export function playbackSource(p: Project): string {
-  return isEnhanced(p) ? p.enhanced!.file : p.source;
-}
-
-/** Version de la chaîne d'amélioration : l'incrémenter fait regénérer les sources déjà traitées. */
-export const ENHANCE_VERSION = 2;
-
-export function isEnhanced(p: Project): boolean {
-  return !!p.enhanced && p.enhanced.look === p.settings.look && p.enhanced.version === ENHANCE_VERSION;
 }

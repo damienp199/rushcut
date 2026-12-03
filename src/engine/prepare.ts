@@ -7,7 +7,7 @@ import { alignWords } from "./align";
 import { recoverGaps } from "./recover";
 import { measurePitchJumps } from "./prosody";
 import { run } from "./run";
-import { projectDir, saveProject } from "./workspace";
+import { audioFile, projectDir, saveProject, workDir } from "./workspace";
 
 export interface PrepareOptions {
   /** Chemin du modèle whisper.cpp (ggml). */
@@ -23,14 +23,15 @@ export interface PrepareOptions {
 /** Vidéo brute → projet.json : transcription mot à mot + détection des blancs. */
 export async function prepare(source: string, opts: PrepareOptions): Promise<Project> {
   const dir = projectDir(source);
-  mkdirSync(dir, { recursive: true });
+  const work = workDir(source);
+  mkdirSync(work, { recursive: true });
   const step = opts.onStep ?? (() => {});
 
   step("Analyse de la vidéo");
   const { width, height, duration } = await probe(source);
 
   step("Extraction du son");
-  const wav = join(dir, "audio.wav");
+  const wav = audioFile(source);
   await run("ffmpeg", ["-v", "error", "-y", "-i", source, "-ac", "1", "-ar", "16000", wav]);
 
   step("Transcription");
@@ -39,7 +40,7 @@ export async function prepare(source: string, opts: PrepareOptions): Promise<Pro
   step("Alignement précis des mots");
   let aligned = false;
   try {
-    aligned = await alignWords(words, wav, dir, opts.repoRoot);
+    aligned = await alignWords(words, wav, work, opts.repoRoot);
   } catch (err) {
     console.error("Alignement forcé indisponible, temps de Whisper conservés :", err);
   }
@@ -52,7 +53,7 @@ export async function prepare(source: string, opts: PrepareOptions): Promise<Pro
   step("Récupération des passages non transcrits");
   let allWords = words;
   try {
-    allWords = await recoverGaps(words, silences, wav, dir, opts.model);
+    allWords = await recoverGaps(words, silences, wav, work, opts.model);
   } catch (err) {
     console.error("Récupération des trous impossible :", err);
   }

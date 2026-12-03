@@ -1,17 +1,18 @@
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Project } from "../core/project";
 import { segments, toOutput } from "../core/timeline";
 import { findIssues, type Issue } from "../core/verify";
 import { run } from "./run";
-import { projectDir } from "./workspace";
+import { projectDir, workDir } from "./workspace";
 
 /**
  * Vérifie la vidéo finale : la retranscrit et la compare aux mots gardés.
  * Un passage attendu mais absent = coupe suspecte (mot mangé, coupe au mauvais endroit).
  */
 export async function verify(p: Project, output: string, model: string): Promise<Issue[]> {
-  const dir = projectDir(p.source);
+  const dir = workDir(p.source);
+  mkdirSync(dir, { recursive: true });
   const wav = join(dir, "verif.wav");
   await run("ffmpeg", ["-v", "error", "-y", "-i", output, "-ac", "1", "-ar", "16000", wav]);
   const base = join(dir, "verif");
@@ -39,6 +40,6 @@ export async function verify(p: Project, output: string, model: string): Promise
     if (still.length > 0) issues.push(issue);
   }
   for (const f of ["verif.wav", "verif-local.wav", "verif.json", "verif-local.json"]) rmSync(join(dir, f), { force: true });
-  writeFileSync(join(dir, "verification.json"), JSON.stringify(issues, null, 2));
+  writeFileSync(join(projectDir(p.source), "verification.json"), JSON.stringify(issues, null, 2));
   return issues;
 }

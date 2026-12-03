@@ -11,6 +11,7 @@ App Electron de montage d'une vidéo face caméra : Claude monte, l'utilisateur 
 
 ## Règles
 
+- L'app n'est qu'un client : toute action hors édition manuelle passe par `engine/pipeline.ts` et existe en ligne de commande ; l'état des tâches vit sur disque (`rushcut/tache.json`, ADR 0018).
 - `projet.json` (schéma `core/project.ts`) est la seule source de vérité ; les temps `start`/`end` sont en secondes de la vidéo brute, `core/timeline.ts` en déduit les temps de sortie.
 - Le style des sous-titres vit uniquement dans `core/style.ts` + `video/Main.tsx`.
 - Interface sans légende ni texte explicatif : libellés courts, une action principale par contexte, au plus une infobulle (`title`).
@@ -19,8 +20,7 @@ App Electron de montage d'une vidéo face caméra : Claude monte, l'utilisateur 
 ## Outils
 
 - `pnpm dev:ui` : l'interface seule dans un navigateur (http://localhost:5199), simulée par `renderer/devApi.ts` à partir de `dev-public/` (hors git : `dev-fixture.json` = un projet.json, `montage.mp4` = une vidéo).
-- `pnpm tsx src/cli.ts bilan` : ce que l'utilisateur a corrigé ; sert à régler le raccord et la passe Claude.
-- `pnpm prepare-video <vidéo>`, `pnpm tsx src/cli.ts auto <vidéo>` (passe Claude), `pnpm render-video <vidéo>` : le pipeline sans interface.
+- `pnpm -s rushcut <commande>` (`src/cli.ts`, skill `.claude/skills/rushcut`) : tout le pipeline sans l'app (import, prepare, auto, export, status, bilan, dossiers). `bilan` : ce que l'utilisateur a corrigé ; sert à régler le raccord et la passe Claude.
 
 ## Pièges
 

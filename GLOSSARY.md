@@ -8,8 +8,9 @@ Montage d'une vidéo face caméra : Claude monte, l'utilisateur regarde, corrige
 La vidéo telle que filmée, jamais modifiée ; tous les temps du montage s'y rapportent.
 _Avoid_ : rush, original
 
-**Source améliorée** :
-Copie de la vidéo brute étalonnée, avec un look et un son nettoyé, lue par l'aperçu et l'export.
+**Finition** :
+Étalonnage, look et nettoyage du son, appliqués à l'export aux seuls passages gardés ; l'édition lit la vidéo brute.
+_Avoid_ : source améliorée
 
 **Look** :
 Rendu couleur choisi pour la vidéo.

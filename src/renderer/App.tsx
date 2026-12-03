@@ -1,57 +1,44 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Project } from "../core/project";
-import type { VideoEntry } from "../engine/workspace";
+import type { ProjectStatus } from "../engine/pipeline";
+import { Bar, Exports, FoldersSettings } from "./Activity";
 import { Editor } from "./Editor";
 
 const api = window.rushcut;
+const SESSION = Date.now();
 
-const STATUS: Record<VideoEntry["status"], { label: string; cls: string }> = {
-  brut: { label: "Brut", cls: "badge" },
-  prêt: { label: "En montage", cls: "badge badge-info" },
-  rendu: { label: "Exporté", cls: "badge badge-accent" },
-};
-
+/**
+ * Un seul écran : à gauche les projets du dossier, à droite le projet ouvert. Un projet en préparation ne s'ouvre
+ * pas (barre sous son nom) ; s'il échoue, il s'ouvre sur son erreur. L'état vient du disque (ADR 0018).
+ */
 export function App() {
-  const [videos, setVideos] = useState<VideoEntry[]>([]);
-  const [selected, setSelected] = useState<VideoEntry | null>(null);
+  const [projects, setProjects] = useState<ProjectStatus[]>([]);
+  const [selected, setSelected] = useState<string | null>(null);
   const [project, setProject] = useState<Project | null>(null);
-  const [step, setStep] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [listOpen, setListOpen] = useState(true);
 
-  const refresh = useCallback(() => api.listVideos().then(setVideos), []);
   useEffect(() => {
-    refresh();
-    window.addEventListener("focus", refresh);
-    return () => window.removeEventListener("focus", refresh);
-  }, [refresh]);
-  useEffect(() => api.onPrepareStep(setStep), []);
+    api.status().then(setProjects);
+    return api.onStatus(setProjects);
+  }, []);
+  const current = projects.find((p) => p.source === selected) ?? null;
 
-  // La vidéo et son projet changent ensemble : sinon l'éditeur s'ouvrirait sur le projet précédent.
   // Seul le dernier clic compte (un chargement plus lent ne remplace pas un choix plus récent).
   const latest = useRef<string | null>(null);
-  const open = async (v: VideoEntry) => {
-    latest.current = v.id;
-    setError(null);
-    const p = await api.load(v.source);
-    if (latest.current !== v.id) return;
-    setSelected(v);
-    setProject(p);
+  const open = async (p: ProjectStatus) => {
+    latest.current = p.source;
+    const loaded = p.ready ? await api.load(p.source) : null;
+    if (latest.current !== p.source) return;
+    setSelected(p.source);
+    setProject(loaded);
   };
+  // Préparation terminée sur le projet affiché : il s'ouvre.
+  useEffect(() => {
+    if (current?.ready && !project) open(current);
+  }, [current?.ready]);
 
-  const prepare = async () => {
-    if (!selected) return;
-    setError(null);
-    setStep("Démarrage");
-    try {
-      setProject(await api.prepare(selected.source));
-      refresh();
-    } catch (e) {
-      setError(String(e));
-    } finally {
-      setStep(null);
-    }
-  };
+  const preparing = (p: ProjectStatus) => !p.ready && !p.task?.erreur;
+  const ordered = [...projects.filter(preparing), ...projects.filter((p) => !preparing(p))];
 
   return (
     <div className="flex h-full bg-bg text-ink">
@@ -59,58 +46,55 @@ export function App() {
         <aside aria-label="Vidéos" className="flex w-60 shrink-0 flex-col border-r border-line bg-sunken">
           <div className="drag flex h-11 items-end justify-between px-3 pb-2">
             <span className="pl-16 font-semibold">Vidéos</span>
-            <button className="no-drag btn-icon btn" aria-label="Ouvrir le dossier de travail" title="Ouvrir le dossier" onClick={() => api.openWorkspace()}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" />
-              </svg>
-            </button>
+            <span className="flex items-center">
+              <Exports projects={projects} since={SESSION} onOpen={open} />
+              <FoldersSettings />
+            </span>
           </div>
           <div className="flex-1 overflow-y-auto px-2 pb-2">
-            {videos.length === 0 && <p className="p-3 text-xs text-muted">Aucune vidéo</p>}
-            {videos.map((v) => (
-              <button
-                key={v.id}
-                onClick={() => open(v)}
-                aria-current={selected?.id === v.id}
-                className={`mb-0.5 flex w-full flex-col gap-1 rounded-md px-2.5 py-2 text-left ${selected?.id === v.id ? "bg-hover" : "hover:bg-hover"}`}
-              >
-                <span className="truncate font-medium">{v.name.split("/").pop()}</span>
-                <span className="flex items-center gap-2 text-xs text-muted">
-                  <span className={STATUS[v.status].cls}>{STATUS[v.status].label}</span>
-                  <span className="truncate">{v.name.includes("/") ? v.name.split("/")[0] : ""}</span>
-                </span>
-              </button>
-            ))}
+            {ordered.map((p) =>
+              preparing(p) ? (
+                <div key={p.source} aria-disabled="true" className="mb-0.5 flex flex-col gap-1.5 rounded-md px-2.5 py-2">
+                  <span className="truncate font-medium text-faint">{p.name}</span>
+                  <Bar ratio={p.task?.progression ?? 0} label="Préparation" />
+                </div>
+              ) : (
+                <button
+                  key={p.source}
+                  onClick={() => open(p)}
+                  aria-current={selected === p.source}
+                  className={`mb-0.5 flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left ${selected === p.source ? "bg-hover" : "hover:bg-hover"}`}
+                >
+                  <span className={`truncate font-medium ${p.ready ? "" : "text-faint"}`}>{p.name}</span>
+                  {!p.ready && <span className="ml-auto h-2 w-2 shrink-0 rounded-full bg-accent" title="Échec de la préparation" />}
+                </button>
+              ),
+            )}
           </div>
         </aside>
       )}
 
       <main className="min-w-0 flex-1">
-        {!selected && (
-          <div className="drag h-full" />
-        )}
-        {selected && !project && (
+        {(!current || (!project && current.ready)) && <div className="drag h-full" />}
+        {current && preparing(current) && (
           <div className="drag flex h-full flex-col items-center justify-center gap-4">
-            <div className="text-[21px] font-semibold">{selected.name.split("/").pop()}</div>
-            {step ? (
-              <div className="text-muted">{step}…</div>
-            ) : (
-              <button onClick={prepare} className="no-drag btn btn-primary">
-                Préparer le montage
-              </button>
-            )}
-            {error && <pre className="max-w-xl whitespace-pre-wrap text-xs text-accent">{error}</pre>}
+            <div className="text-[21px] font-semibold">{current.name}</div>
+            <div className="w-80">
+              <Bar ratio={current.task?.progression ?? 0} label="Préparation" thick />
+            </div>
           </div>
         )}
-        {selected && project && (
-          <Editor
-            key={project.source}
-            initial={project}
-            title={selected.name.split("/").pop() ?? ""}
-            listOpen={listOpen}
-            onToggleList={() => setListOpen((o) => !o)}
-            onRendered={refresh}
-          />
+        {current && !project && current.task?.erreur && (
+          <div className="drag flex h-full flex-col items-center justify-center gap-4">
+            <div className="text-[21px] font-semibold">{current.name}</div>
+            <button onClick={() => api.prepare(current.source)} className="no-drag btn btn-primary">
+              Réessayer
+            </button>
+            <pre className="max-w-xl whitespace-pre-wrap text-xs text-accent">{current.task.erreur}</pre>
+          </div>
+        )}
+        {current && project && (
+          <Editor key={project.source} initial={project} title={current.name} status={current} listOpen={listOpen} onToggleList={() => setListOpen((o) => !o)} />
         )}
       </main>
     </div>

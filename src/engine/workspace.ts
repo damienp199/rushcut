@@ -1,42 +1,61 @@
 import { reference, type Reference } from "../core/learning";
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, extname, join, relative, sep } from "node:path";
+import { basename, dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
 import { parseProject, type Project } from "../core/project";
 
 const VIDEO_EXT = new Set([".mp4", ".mov", ".m4v", ".mkv", ".webm"]);
+const FINAL = "_final";
+const INBOX = "_inbox";
+/** Une vidéo d'inbox/ inchangée depuis ce délai a fini d'être copiée (ms). */
+const SETTLED = 5000;
 
 /**
- * Dossier de travail : brut/ (vidéos à monter), edit/ (rendus), projets/ (un dossier par vidéo).
- * Par défaut ~/Desktop/montage, ou RUSHCUT_DIR.
+ * Deux dossiers, réglés dans ~/.config/rushcut/config.json (l'app et la ligne de commande les partagent) :
+ * - le dossier des projets (défaut ~/Desktop/montage) : un dossier par projet, déplaçable tel quel (ADR 0017) :
+ *   <projet>/<vidéo originale>   <projet>/<vidéo>_final.mp4   <projet>/rushcut/ (projet.json, cache/) ;
+ * - l'inbox, où l'on dépose les vidéos (défaut <dossier des projets>/_inbox, en tête dans le Finder).
+ * RUSHCUT_DIR impose le dossier des projets et ignore la configuration (tests).
+ * Tous les chemins d'un projet se déduisent de sa vidéo originale, qui est à la racine de son dossier.
  */
-export function workspaceDir(): string {
-  return process.env.RUSHCUT_DIR ?? join(homedir(), "Desktop", "montage");
+export interface Folders {
+  dossier: string;
+  inbox: string;
+}
+const configFile = () => join(homedir(), ".config", "rushcut", "config.json");
+
+export function folders(): Folders {
+  if (process.env.RUSHCUT_DIR) return { dossier: process.env.RUSHCUT_DIR, inbox: join(process.env.RUSHCUT_DIR, INBOX) };
+  let c: Partial<Folders> = {};
+  try {
+    c = JSON.parse(readFileSync(configFile(), "utf8"));
+  } catch {
+    // Pas encore de configuration : valeurs par défaut.
+  }
+  const dossier = c.dossier ?? join(homedir(), "Desktop", "montage");
+  return { dossier, inbox: c.inbox ?? join(dossier, INBOX) };
 }
 
-export const paths = {
-  brut: () => join(workspaceDir(), "brut"),
-  edit: () => join(workspaceDir(), "edit"),
-  projects: () => join(workspaceDir(), "projets"),
-};
-
-/** Identifiant stable d'une vidéo : son chemin relatif à brut/, sans extension, « / » → « - ». */
-export function videoId(source: string): string {
-  const rel = relative(paths.brut(), source);
-  return rel.slice(0, rel.length - extname(rel).length).split(sep).join("-");
+export function setFolders(f: Partial<Folders>): Folders {
+  const next = { ...folders(), ...f };
+  mkdirSync(dirname(configFile()), { recursive: true });
+  writeFileSync(configFile(), JSON.stringify(next, null, 2) + "\n");
+  return next;
 }
 
-export function projectDir(source: string): string {
-  return join(paths.projects(), videoId(source));
-}
+export const workspaceDir = () => folders().dossier;
+export const inboxDir = () => folders().inbox;
 
-export function projectFile(source: string): string {
-  return join(projectDir(source), "projet.json");
-}
-
-export function outputFile(source: string): string {
-  return join(paths.edit(), `${videoId(source)}.mp4`);
-}
+export const projectRoot = (source: string) => dirname(source);
+/** Dossier système du projet : projet.json et ce qui ne se régénère pas. */
+export const projectDir = (source: string) => join(projectRoot(source), "rushcut");
+/** Ce qui se régénère (son extrait, source améliorée, montage de l'aperçu) : supprimable. */
+export const cacheDir = (source: string) => join(projectDir(source), "cache");
+/** Fichiers temporaires d'un traitement, effacés après usage. */
+export const workDir = (source: string) => join(cacheDir(source), "travail");
+export const audioFile = (source: string) => join(cacheDir(source), "audio.wav");
+export const projectFile = (source: string) => join(projectDir(source), "projet.json");
+export const outputFile = (source: string) => join(projectRoot(source), `${basename(source, extname(source))}${FINAL}.mp4`);
 
 export interface VideoEntry {
   id: string;
@@ -45,44 +64,97 @@ export interface VideoEntry {
   status: "brut" | "prêt" | "rendu";
 }
 
+/** Vidéo originale d'un dossier de projet : la vidéo de sa racine qui n'est pas un export. */
+export function originalIn(root: string): string | null {
+  const name = readdirSync(root).find((f) => VIDEO_EXT.has(extname(f).toLowerCase()) && !basename(f, extname(f)).endsWith(FINAL) && !f.startsWith("."));
+  return name ? join(root, name) : null;
+}
+
+/** Projets du dossier de travail : dossiers de la racine qui contiennent rushcut/. */
+/** Vidéo originale d'un projet désigné par son nom, son dossier ou sa vidéo. */
+export function findSource(arg: string): string {
+  for (const p of [resolve(arg), join(workspaceDir(), arg)]) {
+    if (!existsSync(p)) continue;
+    if (statSync(p).isFile()) return p;
+    const s = originalIn(p);
+    if (s) return s;
+  }
+  throw new Error(`Projet introuvable : ${arg}`);
+}
+
 export function listVideos(): VideoEntry[] {
-  for (const d of [paths.brut(), paths.edit(), paths.projects()]) mkdirSync(d, { recursive: true });
-  const found: string[] = [];
-  const walk = (dir: string) => {
-    for (const name of readdirSync(dir)) {
-      if (name.startsWith(".")) continue;
-      const full = join(dir, name);
-      if (statSync(full).isDirectory()) walk(full);
-      else if (VIDEO_EXT.has(extname(name).toLowerCase())) found.push(full);
-    }
-  };
-  walk(paths.brut());
+  mkdirSync(workspaceDir(), { recursive: true });
+  mkdirSync(inboxDir(), { recursive: true });
+  const found: { source: string; mtime: number }[] = [];
+  for (const name of readdirSync(workspaceDir())) {
+    const root = join(workspaceDir(), name);
+    if (name.startsWith(".") || root === inboxDir() || !existsSync(join(root, "rushcut"))) continue;
+    const source = originalIn(root);
+    if (source) found.push({ source, mtime: statSync(source).mtimeMs });
+  }
   return found
-    .map((source) => ({
-      id: videoId(source),
-      source,
-      name: relative(paths.brut(), source),
-      status: existsSync(outputFile(source))
-        ? ("rendu" as const)
-        : existsSync(projectFile(source))
-          ? ("prêt" as const)
-          : ("brut" as const),
-      mtime: statSync(source).mtimeMs,
-    }))
     .sort((a, b) => b.mtime - a.mtime)
-    .map(({ mtime: _m, ...v }) => v);
+    .map(({ source }) => ({
+      id: basename(projectRoot(source)),
+      source,
+      name: basename(projectRoot(source)),
+      status: existsSync(outputFile(source)) ? "rendu" : existsSync(projectFile(source)) ? "prêt" : "brut",
+    }));
+}
+
+/** Vidéos déposées dans inbox/, copiées ou en cours de copie. */
+export function inboxVideos(): string[] {
+  if (!existsSync(inboxDir())) return [];
+  return readdirSync(inboxDir())
+    .filter((f) => !f.startsWith(".") && VIDEO_EXT.has(extname(f).toLowerCase()))
+    .map((f) => join(inboxDir(), f))
+    .filter((f) => statSync(f).isFile());
+}
+
+/** Importe les vidéos d'inbox/ dont la copie est finie. */
+export function importInbox(now = Date.now()): string[] {
+  return inboxVideos()
+    .filter((f) => now - statSync(f).mtimeMs > SETTLED)
+    .map(importVideo);
+}
+
+/** Déplace une vidéo dans un nouveau dossier de projet (nommé d'après elle) ; renvoie son nouveau chemin. */
+export function importVideo(file: string): string {
+  const stem = basename(file, extname(file));
+  let root = join(workspaceDir(), stem);
+  for (let i = 2; existsSync(root); i++) root = join(workspaceDir(), `${stem} ${i}`);
+  mkdirSync(join(root, "rushcut"), { recursive: true });
+  const source = join(root, basename(file));
+  try {
+    renameSync(file, source);
+  } catch (e) {
+    // Inbox sur un autre disque : copie puis suppression.
+    if ((e as NodeJS.ErrnoException).code !== "EXDEV") throw e;
+    copyFileSync(file, source);
+    rmSync(file);
+  }
+  return source;
+}
+
+/** Sur disque, les chemins sont relatifs au dossier du projet ; en mémoire, absolus. */
+export function readProject(file: string): Project {
+  const root = dirname(dirname(file));
+  const p = parseProject(JSON.parse(readFileSync(file, "utf8")));
+  const abs = (f: string) => (isAbsolute(f) ? f : join(root, f));
+  return { ...p, source: abs(p.source) };
 }
 
 export function loadProject(source: string): Project {
-  return parseProject(JSON.parse(readFileSync(projectFile(source), "utf8")));
+  return readProject(projectFile(source));
 }
 
 export function saveProject(project: Project): void {
+  const root = projectRoot(project.source);
+  const rel = (f: string) => relative(root, f);
+  const onDisk = { ...project, source: rel(project.source) };
   mkdirSync(projectDir(project.source), { recursive: true });
-  writeFileSync(projectFile(project.source), JSON.stringify(project, null, 2) + "\n");
+  writeFileSync(projectFile(project.source), JSON.stringify(onDisk, null, 2) + "\n");
 }
-
-export { basename };
 
 /** Photo des décisions de la passe Claude (core/learning.ts), à côté du projet. */
 export function referenceFile(source: string): string {

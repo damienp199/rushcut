@@ -11,8 +11,9 @@ const TYPES: Record<string, string> = { ".mp4": "video/mp4", ".mov": "video/quic
  * Remotion (aperçu et rendu) lit les vidéos par URL http, pas par chemin.
  */
 export async function startMediaServer(): Promise<{ url: (path: string) => string; close: () => void }> {
-  const root = resolve(workspaceDir());
   const server: Server = createServer((req, res) => {
+    // Relu à chaque requête : le dossier des projets peut changer pendant que l'app tourne.
+    const root = resolve(workspaceDir());
     const path = resolve(new URL(req.url ?? "/", "http://x").searchParams.get("path") ?? "");
     const type = TYPES[extname(path).toLowerCase()];
     if (!path.startsWith(root + "/") || !type || !existsSync(path)) {

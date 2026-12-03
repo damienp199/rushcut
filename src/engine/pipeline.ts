@@ -1,0 +1,117 @@
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+import type { Issue } from "../core/verify";
+import { autoEdit } from "./autoedit";
+import { modelPath, vadModelPath } from "./config";
+import { prepare } from "./prepare";
+import { render, type RenderResult } from "./render";
+import { importLock, readTask, runTask, type Task } from "./tasks";
+import { importInbox, inboxVideos, listVideos, loadProject, outputFile, projectDir, projectFile } from "./workspace";
+
+/**
+ * Les actions du pipeline, telles que l'app et la ligne de commande les lancent (ADR 0018) : chacune tourne
+ * comme une tâche (rushcut/tache.json), donc visible de partout et jamais lancée deux fois sur un projet.
+ */
+
+/** Part de la préparation atteinte au début de chaque étape (estimée : transcription et passe Claude dominent). */
+const PREPARE_WEIGHTS: Record<string, number> = {
+  "Analyse de la vidéo": 0,
+  "Extraction du son": 0.01,
+  Transcription: 0.04,
+  "Alignement précis des mots": 0.4,
+  "Détection des blancs": 0.52,
+  "Récupération des passages non transcrits": 0.56,
+  Raccords: 0.66,
+  Prêt: 0.68,
+};
+
+/** Transcription, alignement, blancs, puis passe Claude. L'image et le son ne sont finis qu'à l'export. */
+export async function prepareProject(source: string, repoRoot: string): Promise<void> {
+  await runTask(source, "preparation", async (progress) => {
+    const p = await prepare(source, {
+      model: modelPath(repoRoot),
+      repoRoot,
+      vadModel: vadModelPath(repoRoot),
+      onStep: (s) => progress(PREPARE_WEIGHTS[s] ?? 0, s),
+    });
+    progress(0.7, "Montage par Claude");
+    // Sans Claude, le montage reste utilisable (sous-titres par la règle des N mots).
+    await autoEdit(p, repoRoot).catch((e) => console.error("Passe Claude échouée :", e));
+  });
+}
+
+/** projet.json enregistré → <vidéo>_final.mp4, vérifié. */
+export async function exportProject(source: string, repoRoot: string): Promise<RenderResult> {
+  return runTask(source, "export", (progress) => render(loadProject(source), repoRoot, (r) => progress(r, r < 0.93 ? "Rendu" : "Vérification")));
+}
+
+/**
+ * Importe les vidéos d'inbox/ (en attendant la fin de leur copie), puis prépare, une à une, chaque projet pas
+ * encore prêt (dont ceux qu'une préparation interrompue a laissés). Renvoie les projets préparés.
+ */
+export async function importAll(repoRoot: string, log: (s: string) => void = () => {}): Promise<string[]> {
+  const release = importLock();
+  if (!release) {
+    log("import déjà en cours");
+    return [];
+  }
+  try {
+    return await importLoop(repoRoot, log);
+  } finally {
+    release();
+  }
+}
+
+async function importLoop(repoRoot: string, log: (s: string) => void): Promise<string[]> {
+  const done: string[] = [];
+  for (;;) {
+    const imported = importInbox();
+    for (const s of imported) log(`importé : ${s}`);
+    const todo = listVideos().find((v) => {
+      const t = readTask(v.source);
+      // projet.json s'écrit avant la passe Claude et l'amélioration : seule la tâche dit si la préparation est finie.
+      const pending = t?.tache === "preparation" ? t.erreur === "Interrompu" : !t && !existsSync(projectFile(v.source));
+      return pending && !done.includes(v.source);
+    });
+    if (todo) {
+      log(`préparation : ${todo.name}`);
+      try {
+        await prepareProject(todo.source, repoRoot);
+      } catch (e) {
+        log(`échec : ${todo.name} : ${e instanceof Error ? e.message : e}`);
+      }
+      done.push(todo.source);
+      continue;
+    }
+    // Copie encore en cours dans inbox/ : on attend qu'elle finisse.
+    if (inboxVideos().length === 0) return done;
+    await new Promise((r) => setTimeout(r, 2000));
+  }
+}
+
+/** État d'un projet, tel que l'app l'affiche et que `rushcut status` le donne. */
+export interface ProjectStatus {
+  name: string;
+  source: string;
+  /** Préparation finie (projet.json écrit, plus de tâche de préparation) : le projet s'ouvre. */
+  ready: boolean;
+  task: Task | null;
+  /** Dernier export, et les mots que sa vérification n'a pas retrouvés. */
+  final: { file: string; date: string; issues: Issue[] } | null;
+}
+
+export function status(): ProjectStatus[] {
+  return listVideos().map((v) => {
+    const task = readTask(v.source);
+    const out = outputFile(v.source);
+    const verif = join(projectDir(v.source), "verification.json");
+    const issues = existsSync(verif) ? (JSON.parse(readFileSync(verif, "utf8")) as Issue[]) : [];
+    return {
+      name: v.name,
+      source: v.source,
+      ready: existsSync(projectFile(v.source)) && task?.tache !== "preparation",
+      task,
+      final: existsSync(out) ? { file: out, date: statSync(out).mtime.toISOString(), issues } : null,
+    };
+  });
+}

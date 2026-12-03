@@ -10,22 +10,24 @@ const listen =
   };
 
 const api: RushcutApi = {
-  listVideos: () => ipcRenderer.invoke("list-videos"),
+  status: () => ipcRenderer.invoke("status"),
+  onStatus: listen("status"),
+  folders: () => ipcRenderer.invoke("folders"),
+  chooseFolder: (kind) => ipcRenderer.invoke("choose-folder", kind),
   mediaUrl: (path) => ipcRenderer.invoke("media-url", path),
   waveform: (source, from, to, n) => ipcRenderer.invoke("waveform", source, from, to, n),
   prepare: (source) => ipcRenderer.invoke("prepare", source),
   load: (source) => ipcRenderer.invoke("load", source),
   save: (project) => ipcRenderer.invoke("save", project),
-  render: (project) => ipcRenderer.invoke("render", project),
-  enhance: (project) => ipcRenderer.invoke("enhance", project),
+  exportVideo: (project) => ipcRenderer.invoke("export", project),
+  retryExport: (source) => ipcRenderer.invoke("retry-export", source),
+  cancel: (source) => ipcRenderer.invoke("cancel", source),
   montage: (project) => ipcRenderer.invoke("montage", project),
   autoEdit: (project) => ipcRenderer.invoke("auto-edit", project),
   reveal: (path) => ipcRenderer.invoke("reveal", path),
   openWorkspace: () => ipcRenderer.invoke("open-workspace"),
   askClaude: (project, message, sel, history) => ipcRenderer.invoke("ask-claude", project, message, sel, history),
   onProjectChanged: listen("project-changed"),
-  onPrepareStep: listen("prepare-step"),
-  onRenderProgress: listen("render-progress"),
 };
 
 contextBridge.exposeInMainWorld("rushcut", api);

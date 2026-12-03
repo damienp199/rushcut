@@ -2,10 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { keptBounds } from "../core/bounds";
 import { cutList, type Cut } from "../core/cutlist";
 import { correctText } from "../core/editing";
-import { isEnhanced, playbackSource, type Project } from "../core/project";
+import type { Project } from "../core/project";
 import { FPS } from "../core/style";
 import { montageKey, outputDuration, segments, toOutput } from "../core/timeline";
-import type { Issue } from "../core/verify";
+import type { ProjectStatus } from "../engine/pipeline";
 import type { View } from "../core/view";
 import { Cadrage } from "./Cadrage";
 import { Document, type CutFilter } from "./Document";
@@ -23,7 +23,8 @@ interface Props {
   title: string;
   listOpen: boolean;
   onToggleList(): void;
-  onRendered(): void;
+  /** État du projet sur disque : export en cours, dernier export. */
+  status: ProjectStatus;
 }
 
 /**
@@ -31,7 +32,7 @@ interface Props {
  * accroche, zoom, look) ; au centre le texte ; en bas la sélection côté audio (action, écoute, boucle,
  * frontières des mots) ; à droite la sélection côté texte (correction, sous-titres).
  */
-export function Editor({ initial, title, listOpen, onToggleList, onRendered }: Props) {
+export function Editor({ initial, title, listOpen, onToggleList, status }: Props) {
   const [project, setProject] = useState(initial);
   const [time, setTime] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
@@ -43,7 +44,6 @@ export function Editor({ initial, title, listOpen, onToggleList, onRendered }: P
   const [rate, setRate] = useState(1);
   const [view, setView] = useState<View>(() => ({ from: 0, to: Math.min(initial.duration, 30) }));
   const follow = useRef(true);
-  const [render, setRender] = useState<{ progress: number; output?: string; issues?: Issue[]; error?: string } | null>(null);
   const history = useRef<Project[]>([]);
   const future = useRef<Project[]>([]);
   const preview = useRef<PreviewHandle>(null);
@@ -63,7 +63,7 @@ export function Editor({ initial, title, listOpen, onToggleList, onRendered }: P
     (sel ? (cuts.find((c) => c.words && sel[0] >= c.words[0] && sel[1] <= c.words[1]) ?? null) : null);
   const selAllCut = sel ? project.words.slice(sel[0], sel[1] + 1).every((w) => w.cut) : false;
   const bandTarget = { sel, cut: sel && !selAllCut ? null : cut };
-  const media = playbackSource(project);
+  const media = project.source;
 
   // Montage continu : regénéré (~10 s) quand les coupes changent ; l'aperçu le lit d'un trait.
   const key = montageKey(media, segs, FPS);
@@ -89,18 +89,6 @@ export function Editor({ initial, title, listOpen, onToggleList, onRendered }: P
   useEffect(() => {
     api.mediaUrl(media).then(setSrc);
   }, [media]);
-
-  // Changement de look : la source améliorée est regénérée (~1 min), l'aperçu lit la brute en attendant.
-  const [enhancing, setEnhancing] = useState(false);
-  useEffect(() => {
-    if (enhancing || isEnhanced(project)) return;
-    setEnhancing(true);
-    api
-      .enhance(project)
-      .then((p) => setProject((cur) => ({ ...cur, enhanced: p.enhanced })))
-      .catch((e) => console.error(e))
-      .finally(() => setEnhancing(false));
-  }, [project.settings.look, project.enhanced?.look, project.enhanced?.version]);
 
   /** Modification locale : historique (annuler / rétablir) + sauvegarde différée de projet.json. */
   const update = useCallback((fn: (p: Project) => Project) => {
@@ -143,7 +131,6 @@ export function Editor({ initial, title, listOpen, onToggleList, onRendered }: P
       }),
     [project.source],
   );
-  useEffect(() => api.onRenderProgress((r) => setRender((s) => (s ? { ...s, progress: r } : s))), []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -288,16 +275,6 @@ export function Editor({ initial, title, listOpen, onToggleList, onRendered }: P
   removeRef.current = remove;
   keysRef.current = { toggleEmphasis, toggleBreak };
 
-  const doRender = async () => {
-    setRender({ progress: 0 });
-    try {
-      const { output, issues } = await api.render(project);
-      setRender({ progress: 1, output, issues });
-      onRendered();
-    } catch (e) {
-      setRender({ progress: 0, error: String(e) });
-    }
-  };
 
   const total = outputDuration(segs);
   const removed = project.duration - total;
@@ -344,8 +321,8 @@ export function Editor({ initial, title, listOpen, onToggleList, onRendered }: P
             <span className="text-muted">/ {fmt(total)}</span>
             {(!montageUrl || assembling) && <span className="ml-auto h-2 w-2 animate-pulse rounded-full bg-faint" title="Assemblage de l'aperçu…" />}
           </div>
-          <VideoSettings project={project} update={update} enhancing={enhancing} />
-          <ExportBox render={render} onRender={doRender} onSeek={(t) => preview.current?.seek(t)} />
+          <VideoSettings project={project} update={update} />
+          <ExportBox status={status} onExport={() => api.exportVideo(project)} onSeek={(t) => preview.current?.seek(t)} />
         </section>
 
         {/* Centre */}

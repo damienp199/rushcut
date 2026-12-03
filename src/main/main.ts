@@ -1,15 +1,15 @@
-import { app, BrowserWindow, ipcMain, Menu, screen, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Menu, Notification, screen, shell } from "electron";
+import { spawn } from "node:child_process";
 import { existsSync, readFileSync, watch, type FSWatcher } from "node:fs";
 import { join } from "node:path";
 import { parseProject, type Project } from "../core/project";
 import { autoEdit } from "../engine/autoedit";
-import { enhance } from "../engine/enhance";
 import { buildMontage } from "../engine/montage";
 import { waveform } from "../engine/waveform";
-import { modelPath, vadModelPath } from "../engine/config";
-import { prepare } from "../engine/prepare";
-import { render } from "../engine/render";
-import { listVideos, loadProject, projectDir, projectFile, saveProject, workspaceDir } from "../engine/workspace";
+import { status, type ProjectStatus } from "../engine/pipeline";
+import { killChildren, withHomebrewPath } from "../engine/run";
+import { cancelTask } from "../engine/tasks";
+import { folders, loadProject, projectDir, projectFile, readProject, saveProject, setFolders, workspaceDir, type Folders } from "../engine/workspace";
 import { startMediaServer } from "../engine/media-server";
 import { askClaude, type ChatTurn } from "./claude";
 
@@ -32,7 +32,7 @@ function watchProject(source: string) {
         const raw = readFileSync(projectFile(source), "utf8");
         if (raw === lastWritten) return;
         lastWritten = raw;
-        win?.webContents.send("project-changed", parseProject(JSON.parse(raw)));
+        win?.webContents.send("project-changed", readProject(projectFile(source)));
       } catch {
         // Fichier en cours d'écriture ou invalide : on attend la prochaine modification.
       }
@@ -45,9 +45,69 @@ function save(project: Project) {
   lastWritten = readFileSync(projectFile(project.source), "utf8");
 }
 
+/**
+ * L'app ne fait que lancer les commandes du pipeline (pnpm rushcut …), détachées : fermer l'app ne les arrête
+ * pas, et Claude lance les mêmes. Leur état se lit sur disque (rushcut/tache.json), surveillé ci-dessous (ADR 0018).
+ */
+function launch(...args: string[]) {
+  spawn("pnpm", ["-s", "rushcut", ...args], { cwd: repoRoot, env: withHomebrewPath(process.env), detached: true, stdio: "ignore" }).unref();
+}
+
+/** Surveille le dossier des projets et l'inbox : l'interface reçoit l'état à chaque changement ; une vidéo déposée est importée. */
+let folderWatchers: FSWatcher[] = [];
+let last: ProjectStatus[] = [];
+function watchFolders() {
+  for (const w of folderWatchers) w.close();
+  const { dossier, inbox } = folders();
+  let statusTimer: NodeJS.Timeout | undefined;
+  let importTimer: NodeJS.Timeout | undefined;
+  const changed = () => {
+    clearTimeout(statusTimer);
+    statusTimer = setTimeout(sendStatus, 200);
+  };
+  const dropped = () => {
+    clearTimeout(importTimer);
+    importTimer = setTimeout(() => launch("import"), 1000);
+  };
+  folderWatchers = [
+    watch(dossier, { recursive: true }, (_e, name) => {
+      // Le cache (montage, source améliorée) change sans cesse et ne dit rien de l'état.
+      if (name?.includes("/rushcut/cache/")) return;
+      if (`${dossier}/${name}`.startsWith(inbox + "/")) dropped();
+      changed();
+    }),
+  ];
+  if (!inbox.startsWith(dossier + "/")) folderWatchers.push(watch(inbox, () => (dropped(), changed())));
+}
+
+function sendStatus() {
+  const now = status();
+  // Export terminé : notification, un clic montre le fichier.
+  for (const p of now) {
+    const before = last.find((b) => b.source === p.source);
+    if (before?.task?.tache === "export" && !before.task.erreur && !p.task && p.final && p.final.date !== before.final?.date) {
+      const n = new Notification({ title: p.name, body: "Exporté" });
+      n.on("click", () => shell.showItemInFolder(p.final!.file));
+      n.show();
+    }
+  }
+  last = now;
+  win?.webContents.send("status", now);
+}
+
 const media = startMediaServer();
 ipcMain.handle("media-url", async (_e, path: string) => (await media).url(path));
-ipcMain.handle("list-videos", () => listVideos());
+ipcMain.handle("status", () => (last = status()));
+ipcMain.handle("folders", () => folders());
+ipcMain.handle("choose-folder", async (_e, kind: keyof Folders) => {
+  const r = await dialog.showOpenDialog(win!, { defaultPath: folders()[kind], properties: ["openDirectory", "createDirectory"] });
+  if (r.canceled || !r.filePaths[0]) return folders();
+  const f = setFolders({ [kind]: r.filePaths[0] });
+  watchFolders();
+  sendStatus();
+  launch("import");
+  return f;
+});
 ipcMain.handle("waveform", (_e, source: string, from: number, to: number, n: number) => waveform(source, from, to, n));
 ipcMain.handle("load", (_e, source: string) => {
   if (!existsSync(projectFile(source))) return null;
@@ -56,31 +116,14 @@ ipcMain.handle("load", (_e, source: string) => {
   lastWritten = readFileSync(projectFile(source), "utf8");
   return p;
 });
-ipcMain.handle("prepare", async (e, source: string) => {
-  const step = (s: string) => e.sender.send("prepare-step", s);
-  let p = await prepare(source, { model: modelPath(repoRoot), repoRoot, vadModel: vadModelPath(repoRoot), onStep: step });
-  step("Montage par Claude et amélioration de l'image et du son");
-  // En parallèle, sur le même objet projet (chacun enregistre, le dernier enregistrement contient tout).
-  const [claude, look] = await Promise.allSettled([autoEdit(p, repoRoot), enhance(p, repoRoot)]);
-  // Sans Claude, le montage reste utilisable (sous-titres par la règle des N mots) ; sans amélioration, on lit la brute.
-  if (claude.status === "rejected") console.error("Passe Claude échouée :", claude.reason);
-  if (look.status === "rejected") console.error("Amélioration échouée :", look.reason);
-  p = loadProject(source);
-  watchProject(source);
-  lastWritten = readFileSync(projectFile(source), "utf8");
-  return p;
-});
 ipcMain.handle("save", (_e, project: Project) => save(parseProject(project)));
-ipcMain.handle("render", async (e, project: Project) => {
-  const p = parseProject(project);
-  save(p);
-  return render(p, repoRoot, (r) => e.sender.send("render-progress", r));
+ipcMain.handle("export", (_e, project: Project) => {
+  save(parseProject(project));
+  launch("export", project.source);
 });
-ipcMain.handle("enhance", async (_e, project: Project) => {
-  const p = await enhance(parseProject(project), repoRoot);
-  lastWritten = readFileSync(projectFile(p.source), "utf8");
-  return p;
-});
+ipcMain.handle("retry-export", (_e, source: string) => launch("export", source));
+ipcMain.handle("cancel", (_e, source: string) => void cancelTask(source));
+ipcMain.handle("prepare", (_e, source: string) => launch("prepare", source));
 ipcMain.handle("auto-edit", async (_e, project: Project) => {
   const p = parseProject(project);
   save(p);
@@ -133,6 +176,12 @@ app.whenReady().then(() => {
     if (e.level === "error" || e.level === "warning") console.error(`[ui] ${e.message}`);
   });
   win.loadFile(join(repoRoot, "dist", "ui", "index.html"));
+  status();
+  watchFolders();
+  // Au lancement : vidéos déposées app fermée, préparations interrompues.
+  launch("import");
 });
 
 app.on("window-all-closed", () => app.quit());
+// Les assemblages de l'aperçu et l'amélioration lancés par l'app s'arrêtent avec elle (les tâches du pipeline, non).
+app.on("will-quit", killChildren);

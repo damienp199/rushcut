@@ -9,8 +9,7 @@
     "build:ui": "vite build",
     "build": "pnpm build:main && pnpm build:ui",
     "start": "pnpm build && electron .",
-    "prepare-video": "tsx src/cli.ts prepare",
-    "render-video": "tsx src/cli.ts render",
+    "rushcut": "tsx src/cli.ts",
     "test": "vitest run --config vitest.config.ts",
     "typecheck": "tsc --noEmit",
     "dev:ui": "vite --port 5199"

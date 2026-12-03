@@ -1,4 +1,35 @@
-import { spawn } from "node:child_process";
+import { execFileSync, spawn, type ChildProcess } from "node:child_process";
+
+/**
+ * Programmes en cours : une tâche annulée les arrête tous, avec tous leurs descendants (Remotion lance Chrome
+ * dans son propre groupe de processus : tuer le groupe du programme ne suffit pas).
+ */
+const children = new Set<ChildProcess>();
+function track(child: ChildProcess) {
+  children.add(child);
+  child.on("close", () => children.delete(child));
+}
+export function killChildren() {
+  const roots = [...children].map((c) => c.pid).filter((p): p is number => !!p);
+  if (roots.length === 0) return;
+  const parent = new Map<number, number>();
+  for (const line of execFileSync("ps", ["-Ao", "pid=,ppid="], { encoding: "utf8" }).trim().split("\n")) {
+    const [pid, ppid] = line.trim().split(/\s+/).map(Number);
+    parent.set(pid!, ppid!);
+  }
+  const doomed = new Set(roots);
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const [pid, ppid] of parent) if (doomed.has(ppid) && !doomed.has(pid)) (doomed.add(pid), (grew = true));
+  }
+  for (const pid of doomed) {
+    try {
+      process.kill(pid, "SIGTERM");
+    } catch {
+      // Déjà terminé.
+    }
+  }
+}
 
 export interface RunResult {
   stdout: string;
@@ -13,7 +44,8 @@ export function run(
   cwd?: string,
 ): Promise<RunResult> {
   return new Promise((resolve, reject) => {
-    const child = spawn(cmd, args, { env: withHomebrewPath(process.env), cwd, stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn(cmd, args, { env: withHomebrewPath(process.env), cwd, stdio: ["ignore", "pipe", "pipe"], detached: true });
+    track(child);
     let stdout = "";
     let stderr = "";
     child.stdout.on("data", (d: Buffer) => {
@@ -39,7 +71,8 @@ export function withHomebrewPath(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
 /** Comme run, mais renvoie la sortie standard brute (binaire). */
 export function runRaw(cmd: string, args: string[]): Promise<{ stdout: Buffer }> {
   return new Promise((resolve, reject) => {
-    const child = spawn(cmd, args, { env: withHomebrewPath(process.env), stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn(cmd, args, { env: withHomebrewPath(process.env), stdio: ["ignore", "pipe", "pipe"], detached: true });
+    track(child);
     const chunks: Buffer[] = [];
     let stderr = "";
     child.stdout.on("data", (d: Buffer) => chunks.push(d));

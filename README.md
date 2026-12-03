@@ -26,10 +26,11 @@ Le modèle d'alignement des mots (`models/mms-align.onnx`, 1,2 Go) se téléchar
 pnpm start
 ```
 
-1. Dépose une vidéo dans `~/Desktop/montage/brut/` (ou le dossier de `RUSHCUT_DIR`).
-2. Dans l'app : choisis-la → **Préparer le montage** (environ 1 min pour 3 min de vidéo).
-3. Regarde l'aperçu. Corrige dans la transcription, ou demande à Claude dans le chat (« coupe le passage sur… », « accroche plus courte »).
-4. **Exporter** → le MP4 arrive dans `montage/edit/`, vérifié automatiquement.
+1. Dépose une vidéo dans l'inbox (`~/Desktop/montage/_inbox/` par défaut ; les deux dossiers se règlent dans l'app ou avec `pnpm rushcut dossiers`). Elle part dans son propre dossier de projet et se prépare toute seule (environ 1 min pour 3 min de vidéo) ; app fermée : `pnpm rushcut import`.
+2. Ouvre-la dans l'app. Corrige dans la transcription, ou demande à Claude dans le chat (« coupe le passage sur… », « accroche plus courte »).
+3. **Exporter** → `<vidéo>_final.mp4` arrive dans le dossier du projet, vérifié automatiquement ; l'export continue si tu changes de vidéo ou fermes l'app.
+
+Tout se pilote aussi sans l'app : `pnpm rushcut status`, `import`, `export <projet>`, `bilan` (skill `.claude/skills/rushcut`).
 
 ## Faire évoluer l'outil
 

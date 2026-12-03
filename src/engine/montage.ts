@@ -1,10 +1,11 @@
-import { existsSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { playbackSource, type Project } from "../core/project";
+import type { Project } from "../core/project";
+import type { Finish } from "./enhance";
 import { FPS } from "../core/style";
 import { frameSegments, montageKey, segments } from "../core/timeline";
 import { run } from "./run";
-import { projectDir } from "./workspace";
+import { cacheDir, workDir } from "./workspace";
 
 /** Fondu enchaîné quand la coupe tombe dans l'air d'un blanc (s). */
 const XF_AIR = 0.1;
@@ -20,7 +21,7 @@ export interface Montage {
 }
 
 /**
- * Assemble les morceaux gardés en UNE vidéo continue (projets/<id>/montage-<clé>.mp4) :
+ * Assemble les morceaux gardés en UNE vidéo continue (rushcut/cache/montage-<clé>.mp4) :
  * l'aperçu la lit d'un trait (pas de bascule entre lecteurs à chaque coupe) et le rendu en part.
  * Vidéo coupée à l'image près ; son en fondu adapté au raccord, nappe d'ambiance continue, volume normalisé.
  * Réutilisé tel quel si les coupes n'ont pas changé.
@@ -29,7 +30,7 @@ export interface Montage {
 const pending = new Map<string, Promise<Montage>>();
 
 export async function buildMontage(p: Project): Promise<Montage> {
-  const id = `${projectDir(p.source)}|${montageKey(playbackSource(p), segments(p), FPS)}`;
+  const id = `${cacheDir(p.source)}|${montageKey(p.source, segments(p), FPS)}`;
   const running = pending.get(id);
   if (running) return running;
   const job = assemble(p).finally(() => pending.delete(id));
@@ -37,14 +38,24 @@ export async function buildMontage(p: Project): Promise<Montage> {
   return job;
 }
 
-async function assemble(p: Project): Promise<Montage> {
-  const dir = projectDir(p.source);
-  const media = playbackSource(p);
+/**
+ * Montage de l'export : le même, avec les filtres de finition (image, son) appliqués aux seuls passages gardés.
+ * Fichier temporaire dans rushcut/cache/travail/, à supprimer après le rendu.
+ */
+export function buildFinalMontage(p: Project, finish: Finish): Promise<Montage> {
+  return assemble(p, finish);
+}
+
+async function assemble(p: Project, finish?: Finish): Promise<Montage> {
+  const dir = cacheDir(p.source);
+  const work = workDir(p.source);
+  mkdirSync(work, { recursive: true });
+  const media = p.source;
   const segs = segments(p);
   const key = montageKey(media, segs, FPS);
-  const file = join(dir, `montage-${key}.mp4`);
+  const file = finish ? join(work, `export-${key}.mp4`) : join(dir, `montage-${key}.mp4`);
   // Réutilisé seulement s'il est lisible (un assemblage interrompu ou concurrent peut laisser un fichier cassé).
-  if (existsSync(file) && (await readable(file))) return { key, file };
+  if (!finish && existsSync(file) && (await readable(file))) return { key, file };
 
   const parts = frameSegments(segs, FPS);
   if (parts.length === 0) throw new Error("Rien à monter : tout est coupé.");
@@ -79,7 +90,7 @@ async function assemble(p: Project): Promise<Montage> {
     ].filter(Boolean);
     graph.push(`[a${i}]atrim=start=${start.toFixed(4)}:duration=${len.toFixed(4)},asetpts=PTS-STARTPTS${fades.map((f) => `,${f}`).join("")}[as${i}]`);
   });
-  graph.push(`${parts.map((_, i) => `[vs${i}]`).join("")}concat=n=${n}:v=1:a=0[vout]`);
+  graph.push(`${parts.map((_, i) => `[vs${i}]`).join("")}concat=n=${n}:v=1:a=0${finish ? `[vcat];[vcat]${finish.video}` : ""}[vout]`);
   let last = "as0";
   for (let i = 1; i < n; i++) {
     graph.push(air[i] ? `[${last}][as${i}]acrossfade=d=${XF_AIR}:c1=qsin:c2=qsin[x${i}]` : `[${last}][as${i}]concat=n=2:v=0:a=1[x${i}]`);
@@ -89,22 +100,26 @@ async function assemble(p: Project): Promise<Montage> {
 
   // Nappe d'ambiance continue sous la voix : les sauts de fond sonore d'un morceau à l'autre disparaissent.
   const total = parts[n - 1]!.to / FPS;
-  const bed = await buildRoomTone(p, media, dir, total, `${process.pid}-${Date.now()}`);
+  const bed = await buildRoomTone(p, media, work, total, `${process.pid}-${Date.now()}`);
   if (bed) {
     graph.push(`[1:a]volume=${BED_LEVEL}[bed]`, `[voice][bed]amix=inputs=2:duration=first:normalize=0[mix]`);
     last = "mix";
   } else last = "voice";
+  if (finish) {
+    graph.push(`[${last}]${finish.audio}[fin]`);
+    last = "fin";
+  }
   graph.push(`[${last}]loudnorm=I=${p.settings.loudness}:TP=-1.5:LRA=11,aresample=48000[aout]`);
   // Fichiers intermédiaires uniques : un autre processus (app, ligne de commande) peut assembler en même temps.
   const unique = `${process.pid}-${Date.now()}`;
-  const graphFile = join(dir, `montage-${unique}.txt`);
+  const graphFile = join(work, `montage-${unique}.txt`);
   writeFileSync(graphFile, graph.join(";\n"));
 
   // Fichier temporaire unique : l'app et la ligne de commande peuvent assembler le même montage en même temps.
-  const tmp = join(dir, `montage-${key}.${unique}.tmp.mp4`);
+  const tmp = join(work, `montage-${key}.${unique}.tmp.mp4`);
   const encoder =
     process.platform === "darwin"
-      ? ["-c:v", "h264_videotoolbox", "-b:v", "16M"]
+      ? ["-c:v", "h264_videotoolbox", "-b:v", finish ? "20M" : "16M"]
       : ["-c:v", "libx264", "-preset", "veryfast", "-crf", "16"];
   await run("ffmpeg", [
     "-v", "error", "-y",
@@ -118,7 +133,7 @@ async function assemble(p: Project): Promise<Montage> {
     "-f", "mp4", tmp,
   ]);
   // Remplace atomiquement, puis supprime les anciens montages de ce projet.
-  for (const f of readdirSync(dir)) if (/^montage-[0-9a-f]{8}\.mp4$/.test(f) && f !== `montage-${key}.mp4`) rmSync(join(dir, f), { force: true });
+  if (!finish) for (const f of readdirSync(dir)) if (/^montage-[0-9a-f]{8}\.mp4$/.test(f) && f !== `montage-${key}.mp4`) rmSync(join(dir, f), { force: true });
   await run("mv", [tmp, file]);
   for (const f of [graphFile, bed]) if (f) rmSync(f, { force: true });
   if (bed) rmSync(bed.replace(/\.wav$/, ".txt"), { force: true });

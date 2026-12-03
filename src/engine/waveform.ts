@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { readPcm16 } from "./prepare";
-import { projectDir } from "./workspace";
+import { audioFile } from "./workspace";
 
 const RATE = 16000;
 /** Échantillons par crête précalculée (4 ms) : au-delà, on lit les crêtes plutôt que le son. */
@@ -34,10 +34,10 @@ function load(wav: string): Audio {
 
 /**
  * Forme d'onde d'un passage de la source : n crêtes entre 0 et 1, à l'échelle de toute la vidéo,
- * lues dans projets/<id>/audio.wav (16 kHz mono).
+ * lues dans rushcut/cache/audio.wav (16 kHz mono).
  */
 export function waveform(source: string, from: number, to: number, n: number): number[] {
-  const { pcm, blocks, max } = load(join(projectDir(source), "audio.wav"));
+  const { pcm, blocks, max } = load(audioFile(source));
   const a = Math.max(0, from * RATE);
   const b = Math.min(pcm.length, to * RATE);
   const per = (b - a) / n;
