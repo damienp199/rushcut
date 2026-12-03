@@ -54,7 +54,7 @@ export function Document({ project, cuts, time, selected, filter, showDeleted, o
 
   // Dans « Toutes », seuls les blancs qui retirent au moins 0,3 s : les autres encombrent. « Blancs » montre tout.
   const visible = (c: Cut) =>
-    (filter === "all" && (c.kind !== "pause" || c.end - c.start >= 0.3)) || (filter === "claude" && c.by === "claude") || (filter === "pause" && c.kind === "pause");
+    (filter === "all" && c.active && (c.kind !== "pause" || c.end - c.start >= 0.3)) || (filter === "claude" && c.by === "claude") || (filter === "pause" && c.kind === "pause");
 
   // Suite d'éléments dans l'ordre : mots, coupes de mots, blancs. Texte coupé affiché : chaque mot coupé
   // reste un mot (barré), qu'on peut sélectionner et remettre en partie, suivi d'une petite étiquette ;
@@ -99,14 +99,16 @@ export function Document({ project, cuts, time, selected, filter, showDeleted, o
           if (it.type === "cut") {
             const c = it.cut;
             if (!visible(c)) return null;
+            if (it.tag && !c.active) return null;
             const dur = c.end - c.start;
             return (
               <button
                 key={`cut-${c.key}`}
                 className="chip"
                 data-ai={c.by === "claude"}
+                data-inactive={!c.active}
                 aria-current={selected === c.key}
-                aria-label={`${kindLabel(c.kind)}, ${secs(Math.max(0, dur))}${c.by === "claude" ? ", par Claude" : ""}`}
+                aria-label={`${kindLabel(c.kind)}, ${secs(Math.max(0, dur))}${c.by === "claude" ? ", par Claude" : ""}${c.active ? "" : ", gardé"}`}
                 title={c.reason || undefined}
                 onClick={() => onSelectCut(c.key)}
               >
@@ -117,7 +119,7 @@ export function Document({ project, cuts, time, selected, filter, showDeleted, o
                 )}
                 <span>
                   {c.kind === "pause" ? "" : `${kindLabel(c.kind)} · `}
-                  {secs(Math.max(0, dur))}
+                  {c.active ? secs(Math.max(0, dur)) : "gardé"}
                 </span>
               </button>
             );

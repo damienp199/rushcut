@@ -1,4 +1,4 @@
-import { keepPauseAfter, NATURAL_PAUSE, nextKept } from "./bounds";
+import { NATURAL_PAUSE, nextKept } from "./bounds";
 import { CUT_TYPES, correctText } from "./editing";
 import type { Project } from "./project";
 import { keptBounds } from "./bounds";
@@ -75,12 +75,14 @@ export function applyOps(p: Project, ops: Op[]): OpsResult {
         applied++;
         break;
       case "garder_blanc": {
-        if (!p.words[o.apres]) {
-          fail("mot invalide");
+        const w = p.words[o.apres];
+        const next = p.words[o.apres + 1];
+        if (!w || !next || next.start - w.end < NATURAL_PAUSE) {
+          fail("pas de blanc après ce mot");
           break;
         }
-        if (o.oui) keepPauseAfter(p, o.apres);
-        else p.words[o.apres]!.endOffset = 0;
+        if (o.oui) w.hold = "user";
+        else delete w.hold;
         applied++;
         break;
       }
@@ -134,7 +136,7 @@ export function bricks(p: Project, sel: [number, number] | null): string {
     if (next && next.start - w.end >= NATURAL_PAUSE) {
       const k = nextKept(p, i);
       const removed = !w.cut && k === i + 1 ? b[k]!.start - b[i]!.end : next.start - w.end;
-      parts.push(`[blanc ${(next.start - w.end).toFixed(1)} s ${removed > 0.05 ? "retiré" : "gardé"}]`);
+      parts.push(`[blanc ${(next.start - w.end).toFixed(1)} s ${w.hold ? "gardé" : removed > 0.05 ? "retiré" : "gardé"}]`);
     }
   });
   return parts.join(" ");

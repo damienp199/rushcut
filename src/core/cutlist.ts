@@ -1,4 +1,4 @@
-import { keptBounds, nextKept } from "./bounds";
+import { autoBounds, keptBounds, nextKept, NATURAL_PAUSE } from "./bounds";
 import { cutFamily } from "./editing";
 import type { Project } from "./project";
 
@@ -13,6 +13,8 @@ export interface Cut {
   kind: string;
   family: "pause" | "forme" | "fond" | "manuel";
   by: "auto" | "claude" | "manuel";
+  /** false = blanc gardé entier (montré pour pouvoir le retirer). */
+  active: boolean;
   text: string;
   reason: string;
   /** Mots retirés (inclus), pour une coupe de mots. */
@@ -20,7 +22,7 @@ export interface Cut {
   /** Mots gardés de part et d'autre (-1 / words.length aux extrémités). */
   left: number;
   right: number;
-  /** Passage retiré de la source (s). */
+  /** Passage retiré de la source (s). Pour un blanc gardé : ce qui serait retiré. */
   start: number;
   end: number;
   /** Mots de part et d'autre, pour situer la coupe. */
@@ -30,7 +32,7 @@ export interface Cut {
 
 const MIN_CUT = 0.05;
 
-/** Tous les passages retirés, dans l'ordre de la vidéo. */
+/** Toutes les coupes du projet, dans l'ordre de la vidéo (blancs gardés compris, inactifs). */
 export function cutList(p: Project): Cut[] {
   const out: Cut[] = [];
   const n = p.words.length;
@@ -52,8 +54,19 @@ export function cutList(p: Project): Cut[] {
     const end = k >= n ? p.duration : bounds[k]!.start;
     const around = { left: i, right: k, before: textAround(i, -1), after: textAround(k, 1) };
     if (k === i + 1) {
-      if (i >= 0 && k < n && end - start > MIN_CUT)
-        out.push({ key: `g${i}`, kind: "pause", family: "pause", by: "auto", text: "", reason: "", start, end, ...around });
+      if (i >= 0 && k < n) {
+        const w = p.words[i]!;
+        if (w.hold) {
+          // Blanc gardé : on montre ce qui serait retiré sans le « hold ».
+          const free = autoBounds({ ...p, words: p.words.map((x, j) => (j === i ? { ...x, hold: undefined } : x)) });
+          const s = free[i]!.end + w.endOffset / 1000;
+          const e = free[k]!.start + p.words[k]!.startOffset / 1000;
+          if (p.words[k]!.start - w.end >= NATURAL_PAUSE && e - s > MIN_CUT)
+            out.push({ key: `g${i}`, kind: "pause", family: "pause", by: w.hold === "claude" ? "claude" : "manuel", active: false, text: "", reason: w.hold === "claude" ? "Pause gardée par Claude pour le rythme." : "", start: s, end: e, ...around });
+        } else if (end - start > MIN_CUT) {
+          out.push({ key: `g${i}`, kind: "pause", family: "pause", by: "auto", active: true, text: "", reason: "", start, end, ...around });
+        }
+      }
     } else {
       // Mots retirés entre i et k, groupés par origine (même type et même raison).
       for (let a = i + 1; a < k; ) {
@@ -66,6 +79,7 @@ export function cutList(p: Project): Cut[] {
           kind: first.cutType ?? "manuel",
           family: byClaude ? (cutFamily(first.cutType) ?? "fond") : "manuel",
           by: byClaude ? "claude" : "manuel",
+          active: true,
           text: p.words.slice(a, b + 1).map((x) => x.text.trim() || "≈").join(" "),
           reason: first.cutReason ?? "",
           words: [a, b],

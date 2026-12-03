@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { keepPauseAfter, keptBounds } from "../core/bounds";
+import { keptBounds } from "../core/bounds";
 import { cutList, type Cut } from "../core/cutlist";
 import { correctText } from "../core/editing";
 import { isEnhanced, playbackSource, type Project } from "../core/project";
@@ -254,8 +254,15 @@ export function Editor({ initial, title, listOpen, onToggleList, onRendered }: P
       for (let i = a; i <= b; i++) p.words[i]!.cut = false;
       return p;
     });
-  // Remettre un blanc : la fin du mot d'avant est poussée jusqu'au mot suivant.
-  const restorePause = (c: Cut) => update((p) => (keepPauseAfter(p, c.left), p));
+  const hold = (c: Cut, on: boolean) =>
+    update((p) => {
+      const w = p.words[c.left];
+      if (w) {
+        if (on) w.hold = "user";
+        else delete w.hold;
+      }
+      return p;
+    });
 
   // Mot clé (⌘B) et fin de sous-titre (Entrée) sur les mots gardés de la sélection.
   const toggleEmphasis = () => {
@@ -293,7 +300,7 @@ export function Editor({ initial, title, listOpen, onToggleList, onRendered }: P
   const total = outputDuration(segs);
   const removed = project.duration - total;
   const counts = {
-    all: cuts.filter((c) => c.kind !== "pause" || c.end - c.start >= 0.3).length,
+    all: cuts.filter((c) => c.active).length,
     claude: cuts.filter((c) => c.by === "claude").length,
     pause: cuts.filter((c) => c.kind === "pause").length,
   };
@@ -358,7 +365,7 @@ export function Editor({ initial, title, listOpen, onToggleList, onRendered }: P
                 cut={cut}
                 onRemove={remove}
                 onRestore={restore}
-                onRestorePause={restorePause}
+                onHold={hold}
                 onToggleEmphasis={toggleEmphasis}
                 onToggleBreak={toggleBreak}
                 onEditing={setEditing}

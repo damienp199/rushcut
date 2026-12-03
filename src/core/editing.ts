@@ -1,4 +1,4 @@
-import { keepPauseAfter, NATURAL_PAUSE } from "./bounds";
+import { NATURAL_PAUSE } from "./bounds";
 import type { Project } from "./project";
 
 /** Types de coupes de Claude. « forme » = défauts de parole ; « fond » = discours resserré. */
@@ -37,8 +37,8 @@ export interface EditStats {
 }
 
 /**
- * Applique la réponse de Claude au projet. Ses coupes précédentes, coupures et mots-clés sont remplacés ;
- * les coupes manuelles et les frontières réglées sont conservées.
+ * Applique la réponse de Claude au projet. Les décisions précédentes de Claude (coupes avec raison,
+ * pauses gardées, coupures, mots-clés) sont remplacées ; les coupes manuelles sont conservées.
  */
 export function applyEdit(p: Project, r: EditResponse): EditStats {
   const n = p.words.length;
@@ -53,6 +53,7 @@ export function applyEdit(p: Project, r: EditResponse): EditStats {
     w.breakAfter = false;
     w.emphasis = false;
   }
+  for (const w of p.words) if (w.hold === "claude") delete w.hold;
 
   for (const i of r.breaks ?? []) if (valid(i)) p.words[i]!.breakAfter = true;
   for (const i of r.emphasis ?? []) if (valid(i)) p.words[i]!.emphasis = true;
@@ -77,7 +78,10 @@ export function applyEdit(p: Project, r: EditResponse): EditStats {
     const i = Number(String(k).replace(/^P/i, ""));
     const w = p.words[i];
     const next = p.words[i + 1];
-    if (w && next && next.start - w.end >= NATURAL_PAUSE && keepPauseAfter(p, i)) keptPauses++;
+    if (w && next && !w.hold && next.start - w.end >= NATURAL_PAUSE) {
+      w.hold = "claude";
+      keptPauses++;
+    }
   }
 
   const hook = (r.hook ?? "").trim();
@@ -151,6 +155,7 @@ export function correctText(p: Project, a: number, b: number, text: string): voi
       emphasis: old[Math.min(k, old.length - 1)]!.emphasis,
       startOffset: k === 0 ? first.startOffset : 0,
       endOffset: k === tokens.length - 1 ? last.endOffset : 0,
+      hold: k === tokens.length - 1 ? last.hold : undefined,
     };
     cursor += len;
     return w;

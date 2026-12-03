@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { keepPauseAfter } from "./bounds";
 
 /** Un mot transcrit. Les temps sont en secondes dans la vidéo source. */
 export const Word = z.object({
@@ -26,6 +25,8 @@ export const Word = z.object({
    */
   startOffset: z.number().default(0),
   endOffset: z.number().default(0),
+  /** Le blanc après ce mot est gardé entier (pause voulue) : par Claude, ou à la main. */
+  hold: z.enum(["claude", "user"]).optional(),
 });
 export type Word = z.infer<typeof Word>;
 
@@ -99,12 +100,7 @@ export const Project = z.object({
 export type Project = z.infer<typeof Project>;
 
 export function parseProject(json: unknown): Project {
-  const raw = migrate(json) as { words?: { hold?: unknown }[] };
-  // Ancien marqueur « blanc gardé » : devient une frontière poussée jusqu'au mot suivant.
-  const holds = (raw.words ?? []).flatMap((w, i) => (w?.hold ? [i] : []));
-  const p = Project.parse(raw);
-  for (const i of holds) keepPauseAfter(p, i);
-  return p;
+  return Project.parse(migrate(json));
 }
 
 /** Blanc à partir duquel l'ancien format (v1) le coupait par défaut (s). */

@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { keepPauseAfter } from "./bounds";
 import { cutList } from "./cutlist";
 import { parseProject } from "./project";
 import { removedIntervals } from "./timeline";
@@ -45,10 +44,10 @@ describe("coupes-objets", () => {
     expect(w!.end).toBeCloseTo(1.77);
   });
 
-  it("remettre un blanc pousse la frontière : il n'est plus retiré", () => {
+  it("un blanc gardé reste listé mais n'est pas retiré", () => {
     const p = project();
-    keepPauseAfter(p, 3);
-    expect(cutList(p).find((c) => c.key === "g3")).toBeUndefined();
+    p.words[3]!.hold = "user";
+    expect(cutList(p).find((c) => c.key === "g3")!.active).toBe(false);
     expect(removedIntervals(p)).toHaveLength(2);
   });
 

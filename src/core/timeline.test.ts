@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { keepPauseAfter } from "./bounds";
 import { parseProject } from "./project";
 import { captions, removedIntervals, segments, skipTarget, toOutput } from "./timeline";
 
@@ -73,7 +72,7 @@ describe("timeline", () => {
 
   it("un blanc gardé n'est pas retiré", () => {
     const p = base();
-    keepPauseAfter(p, 2);
+    p.words[2]!.hold = "user";
     expect(segments(p)).toHaveLength(1);
   });
 

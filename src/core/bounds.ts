@@ -30,8 +30,8 @@ export function prevKept(p: Project, i: number): number {
 }
 
 /**
- * Frontières automatiques de chaque mot. Entre deux mots gardés voisins, un blanc court (pause naturelle) reste
- * entier ; un blanc plus long est réduit à l'air de la ponctuation, partagé entre les deux
+ * Frontières automatiques de chaque mot. Entre deux mots gardés voisins, un blanc court (pause naturelle) ou
+ * gardé (hold) reste entier ; un blanc plus long est réduit à l'air de la ponctuation, partagé entre les deux
  * mots. Quand des mots retirés les séparent, chacun garde la moitié de cet air, prise dans son propre blanc.
  */
 export function autoBounds(p: Project): Bounds[] {
@@ -52,7 +52,7 @@ export function autoBounds(p: Project): Bounds[] {
     if (k === i + 1) {
       const gap = b.start - a.end;
       if (gap > 0) {
-        const air = gap < NATURAL_PAUSE ? gap : Math.min(gap, airAfter(p, i));
+        const air = a.hold || gap < NATURAL_PAUSE ? gap : Math.min(gap, airAfter(p, i));
         out[i]!.end = a.end + air / 2;
         out[k]!.start = b.start - air / 2;
       }
@@ -126,14 +126,4 @@ export function removedRanges(p: Project): Bounds[] {
   });
   if (cursor < p.duration) out.push({ start: cursor, end: p.duration });
   return out;
-}
-
-/** Garder le blanc après le mot i : sa fin est poussée jusqu'au début du mot suivant (réglage de frontière). */
-export function keepPauseAfter(p: Project, i: number): boolean {
-  const w = p.words[i];
-  const next = p.words[i + 1];
-  if (!w || !next || w.cut || next.cut) return false;
-  const auto = autoBounds(p);
-  w.endOffset = Math.round((auto[i + 1]!.start + next.startOffset / 1000 - auto[i]!.end) * 1000);
-  return true;
 }

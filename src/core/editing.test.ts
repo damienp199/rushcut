@@ -30,10 +30,11 @@ describe("passe de montage Claude", () => {
     p.words[9]!.cut = true; // coupe manuelle
     p.words[0]!.end = 0.5; // blanc de 0,5 s après m0
     applyEdit(p, { cuts: [{ from: 2, to: 3, type: "digression", reason: "" }], keepPauses: ["P0", "P5"] });
-    expect(p.words[0]!.endOffset).toBeGreaterThan(0); // fin de m0 poussée jusqu'à m1
-    expect(p.words[5]!.endOffset).toBe(0); // 0,1 s : pause naturelle, rien à garder
+    expect(p.words[0]!.hold).toBe("claude");
+    expect(p.words[5]!.hold).toBeUndefined(); // 0,1 s : pause naturelle, rien à garder
     applyEdit(p, { cuts: [] });
     expect(p.words.map((w) => w.cut)).toEqual([false, false, false, false, false, false, false, false, false, true]);
+    expect(p.words[0]!.hold).toBeUndefined();
   });
 
   it("accepte l'ancien format [début, fin] et ignore les plages invalides", () => {
