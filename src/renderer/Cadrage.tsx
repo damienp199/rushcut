@@ -26,6 +26,8 @@ interface Props {
   onRate(r: number): void;
   /** Position de lecture (temps source) : la tête de lecture suit l'écoute. */
   time: number;
+  /** Clic sur la forme d'onde : la lecture se place là (et continue si elle jouait). */
+  onSeek(t: number): void;
 }
 
 const Kbd = ({ children }: { children: React.ReactNode }) => (
@@ -174,7 +176,15 @@ export function Cadrage(props: Props) {
         )}
       </div>
 
-      <div ref={box} className="relative h-[170px] overflow-hidden rounded-md border border-line bg-bg">
+      <div
+        ref={box}
+        className="relative h-[170px] cursor-text overflow-hidden rounded-md border border-line bg-bg"
+        onPointerDown={(e) => {
+          if ((e.target as HTMLElement).closest('[role="slider"]')) return;
+          const r = e.currentTarget.getBoundingClientRect();
+          props.onSeek(from + ((e.clientX - r.left) / r.width) * span);
+        }}
+      >
         {kept.map(({ i }) => (
           <div
             key={`b${i}`}

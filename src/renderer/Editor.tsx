@@ -396,6 +396,7 @@ export function Editor({ initial, title, listOpen, onToggleList, onRendered }: P
                   rate={rate}
                   onRate={setRate}
                   time={time}
+                  onSeek={(t) => preview.current?.seek(t)}
                 />
               )}
             </>
