@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, shell } from "electron";
+import { app, BrowserWindow, ipcMain, Menu, screen, shell } from "electron";
 import { existsSync, readFileSync, watch, type FSWatcher } from "node:fs";
 import { join } from "node:path";
 import { parseProject, type Project } from "../core/project";
@@ -97,13 +97,28 @@ ipcMain.handle("open-workspace", () => shell.openPath(workspaceDir()));
 ipcMain.handle("ask-claude", (_e, source: string, message: string) => askClaude(source, message));
 
 app.whenReady().then(() => {
+  // Fenêtre à la taille de l'écran disponible (pas une taille fixe qui bloque l'agrandissement), plein écran
+  // autorisé, et menus standard de macOS (Présentation → Plein écran, ⌃⌘F ; Fenêtre → Réduire / Zoom).
+  Menu.setApplicationMenu(
+    Menu.buildFromTemplate([{ role: "appMenu" }, { role: "editMenu" }, { role: "viewMenu" }, { role: "windowMenu" }]),
+  );
+  // Un peu plus petite que l'écran et centrée : chaque bord reste attrapable (en bas, le Dock masqué
+  // surgit dès que la souris touche le bord de l'écran).
+  const area = screen.getPrimaryDisplay().workArea;
+  const width = Math.round(area.width * 0.94);
+  const height = Math.round(area.height * 0.92);
   win = new BrowserWindow({
-    width: 1400,
-    height: 900,
+    x: area.x + Math.round((area.width - width) / 2),
+    y: area.y + Math.round((area.height - height) / 2),
+    width,
+    height,
     minWidth: 1000,
     minHeight: 640,
+    resizable: true,
+    maximizable: true,
+    fullscreenable: true,
     title: "Rushcut",
-    backgroundColor: "#0b0b0c",
+    backgroundColor: "#ffffff",
     titleBarStyle: "hiddenInset",
     webPreferences: { preload: join(__dirname, "preload.cjs") },
   });

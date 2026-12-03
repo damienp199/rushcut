@@ -247,7 +247,7 @@ export function Editor({ initial, title, listOpen, onToggleList, onRendered }: P
     <div className="flex h-full flex-col">
       {/* En-tête */}
       <header className="drag flex h-11 shrink-0 items-center gap-3 border-b border-line bg-bar px-3">
-        <div className={`no-drag flex min-w-0 flex-1 items-center gap-2 ${listOpen ? "" : "pl-16"}`}>
+        <div className={`flex min-w-0 flex-1 items-center gap-2 ${listOpen ? "" : "pl-16"}`}>
           <button className="btn btn-icon" aria-label={listOpen ? "Masquer la liste des vidéos" : "Afficher la liste des vidéos"} onClick={onToggleList}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <rect width="18" height="18" x="3" y="3" rx="2" />
@@ -264,7 +264,7 @@ export function Editor({ initial, title, listOpen, onToggleList, onRendered }: P
             </button>
           ))}
         </nav>
-        <div className="no-drag flex flex-1 items-center justify-end gap-1">
+        <div className="flex flex-1 items-center justify-end gap-1">
           <button className="btn btn-icon" aria-label="Annuler (⌘Z)" title="Annuler (⌘Z)" onClick={undo}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M9 14 4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />

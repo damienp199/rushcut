@@ -76,8 +76,9 @@ body {
   background: var(--bg);
   user-select: none;
 }
+/* Zones de déplacement de la fenêtre : tout le fond de l'en-tête ; les contrôles restent cliquables. */
 .drag { -webkit-app-region: drag; }
-.no-drag { -webkit-app-region: no-drag; }
+.drag :is(button, a, input, select, textarea, [role="tab"], [role="switch"]), .no-drag { -webkit-app-region: no-drag; }
 :focus-visible { outline: 2px solid rgba(231, 111, 81, 0.6); outline-offset: -1px; }
 
 /* Boutons Paradigm */
