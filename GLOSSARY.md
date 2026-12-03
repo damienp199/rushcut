@@ -1,0 +1,93 @@
+# Rushcut
+
+Montage d'une vidéo face caméra : Claude monte, l'utilisateur regarde, corrige et valide.
+
+## Source
+
+**Vidéo brute** :
+La vidéo telle que filmée, jamais modifiée ; tous les temps du montage s'y rapportent.
+_Avoid_ : rush, original
+
+**Source améliorée** :
+Copie de la vidéo brute étalonnée, avec un look et un son nettoyé, lue par l'aperçu et l'export.
+
+**Look** :
+Rendu couleur choisi pour la vidéo.
+
+**Profil** :
+Format de sortie déduit de l'orientation de la vidéo brute : `short` (vertical) ou `long` (horizontal).
+
+## Parole
+
+**Mot** :
+Unité du montage : un mot transcrit, avec deux frontières.
+
+**Frontière** :
+Début ou fin d'un mot dans la vidéo brute ; tout ce qui est hors des frontières des mots gardés est retiré.
+_Avoid_ : bord, trim
+
+**Air** :
+Marge ajoutée autour de la voix d'un mot selon la ponctuation, pour que la coupe respire.
+
+**Raccord** :
+Ajustement automatique des frontières pour ne pas couper le son d'un mot qui continue.
+
+**Blanc** :
+Absence de parole mesurée entre deux mots ; une mesure, jamais une décision de coupe.
+_Avoid_ : pause, silence (au sens de mesure)
+
+**Silence** :
+Coupe dans la piste entre deux poignées, automatique ou ajoutée à la main ; ne rallonge jamais la vidéo.
+
+**Garder ce blanc** :
+Exception qui garde entier le blanc après un mot.
+_Avoid_ : hold (hors code)
+
+**Trou** :
+Temps entre deux mots qui n'est pas un blanc : parole que la transcription a sautée.
+
+**Mot récupéré** :
+Mot retrouvé dans un trou et confirmé par une contre-écoute.
+
+## Montage
+
+**Passage retiré** :
+Suite de mots retirés du montage, par Claude ou à la main ; se remet par le même geste.
+_Avoid_ : suggestion, coupe acceptée / refusée
+
+**Retirer / Remettre** :
+Les deux seuls gestes sur un passage, quelle que soit son origine.
+
+**Passe Claude** :
+Montage automatique complet par Claude ; remplace ses décisions précédentes, jamais celles de l'utilisateur.
+
+**Densité** :
+Intensité de la passe Claude : fidèle, équilibré ou serré.
+
+**Coupe de forme / de fond** :
+Coupe de Claude : défaut de parole (forme) ou discours resserré (fond).
+
+**Fin de sous-titre** :
+Coupure de sous-titre posée après un mot, selon le sens.
+
+**Mot clé** :
+Mot mis en valeur dans les sous-titres.
+_Avoid_ : emphase, highlight
+
+**Accroche** :
+Texte affiché au début de la vidéo pour retenir le spectateur.
+_Avoid_ : hook (hors code), titre
+
+## Interface
+
+**Brique** :
+Élément du montage tel que Claude le voit dans le chat : un mot numéroté avec ses marques, ou un blanc.
+
+**Opération** :
+Modification typée que Claude propose dans le chat et que l'app valide puis applique comme un geste de l'utilisateur.
+
+**Poignée** :
+Frontière de mot qu'on glisse sur la forme d'onde.
+
+**Bilan** :
+Relevé de ce que l'utilisateur a corrigé après la passe Claude, pour régler le raccord et la passe.
