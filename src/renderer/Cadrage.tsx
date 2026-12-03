@@ -187,8 +187,13 @@ export function Cadrage(props: Props) {
           />
         ))}
         {gaps.map((g, k) => (
-          <div key={`g${k}`} className="absolute top-11 bottom-7 flex items-end justify-center overflow-hidden pb-0.5 text-[10px] tabular-nums whitespace-nowrap text-faint" style={{ left: pct(g.a), width: wpct(g.a, g.b) }}>
-            {g.b - g.a >= 0.12 ? secs(g.b - g.a) : ""}
+          <div
+            key={`g${k}`}
+            className="absolute top-11 bottom-7 flex items-end justify-center overflow-hidden pb-0.5 text-[10px] font-semibold tabular-nums whitespace-nowrap text-muted"
+            style={{ left: pct(g.a), width: wpct(g.a, g.b), background: "repeating-linear-gradient(135deg, var(--hover) 0 4px, transparent 4px 8px)" }}
+            title={`Retiré : ${secs(g.b - g.a)}`}
+          >
+            {g.b - g.a >= 0.12 ? `−${secs(g.b - g.a)}` : ""}
           </div>
         ))}
         {loop && cursors.length > 0 && (
@@ -198,7 +203,7 @@ export function Cadrage(props: Props) {
           {(peaks.length ? peaks : Array.from({ length: BARS }, () => 0.04)).map((v, k) => {
             const t = from + ((k + 0.5) / BARS) * span;
             const used = inKept(t);
-            return <div key={k} className="flex-1 rounded-[1px]" style={{ height: `${Math.max(3, v * 100)}%`, background: used ? "var(--wave)" : "var(--wave-cut)", opacity: used ? 1 : 0.55 }} />;
+            return <div key={k} className="flex-1 rounded-[1px]" style={{ height: `${Math.max(3, v * 100)}%`, background: used ? "var(--wave)" : "var(--wave-cut)", opacity: used ? 1 : 0.35 }} />;
           })}
         </div>
         {cursors.map((c, k) => {
