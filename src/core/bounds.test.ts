@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { autoBounds, cursorRange, keptBounds } from "./bounds";
+import { autoBounds, cursorRange, keptBounds, moveFrontier } from "./bounds";
 import { parseProject } from "./project";
 
 const project = () =>
@@ -49,6 +49,20 @@ describe("frontières des mots", () => {
     const p = project();
     p.words[2]!.startOffset = 400;
     expect(keptBounds(p)[2]!.start).toBeCloseTo(2.05);
+  });
+});
+
+describe("frontière partagée", () => {
+  it("deux mots qui se touchent bougent ensemble, jusqu'à la poignée suivante", () => {
+    const p = project();
+    // « pouvoir » et « automatiser. » se touchent (pause naturelle gardée entière) à 1,65 s.
+    moveFrontier(p, 2, "start", 1.4);
+    let b = keptBounds(p);
+    expect(b[2]!.start).toBeCloseTo(1.4);
+    expect(b[1]!.end).toBeCloseTo(1.4);
+    moveFrontier(p, 2, "start", 0.5); // au-delà du début de « pouvoir » : arrêté juste après lui
+    b = keptBounds(p);
+    expect(b[2]!.start).toBeCloseTo(b[1]!.start + 0.04);
   });
 });
 

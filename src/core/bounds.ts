@@ -129,3 +129,29 @@ export function removedRanges(p: Project): Bounds[] {
   if (cursor < p.duration) out.push({ start: cursor, end: p.duration });
   return out;
 }
+
+/**
+ * Place la frontière d'un mot à t (s). Si le mot gardé voisin la touche (aucun passage retiré entre eux), la
+ * frontière est partagée : les deux mots bougent ensemble, jusqu'à la poignée suivante (l'autre bord de l'un
+ * ou l'autre). Sinon, elle va jusqu'à la frontière du voisin.
+ */
+export function moveFrontier(p: Project, i: number, edge: "start" | "end", t: number): void {
+  const kb = keptBounds(p);
+  const auto = autoBounds(p);
+  const w = p.words;
+  const j = edge === "start" ? prevKept(p, i) : nextKept(p, i);
+  const shared = j >= 0 && Math.abs(edge === "start" ? kb[j]!.end - kb[i]!.start : kb[j]!.start - kb[i]!.end) < 0.002;
+  if (shared) {
+    const lo = edge === "start" ? kb[j]!.start + MIN_WORD : kb[i]!.start + MIN_WORD;
+    const hi = edge === "start" ? kb[i]!.end - MIN_WORD : kb[j]!.end - MIN_WORD;
+    const x = Math.min(hi, Math.max(lo, t));
+    const [a, b] = edge === "start" ? [j, i] : [i, j];
+    w[a]!.endOffset = Math.round((x - auto[a]!.end) * 1000);
+    w[b]!.startOffset = Math.round((x - auto[b]!.start) * 1000);
+    return;
+  }
+  const r = cursorRange(p, i, edge, kb);
+  const x = Math.min(r.hi, Math.max(r.lo, t));
+  if (edge === "start") w[i]!.startOffset = Math.round((x - auto[i]!.start) * 1000);
+  else w[i]!.endOffset = Math.round((x - auto[i]!.end) * 1000);
+}

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { autoBounds, cursorRange, keptBounds } from "../core/bounds";
+import { autoBounds, keptBounds, moveFrontier } from "../core/bounds";
 import type { Cut } from "../core/cutlist";
 import type { Project } from "../core/project";
 import { secs } from "./Document";
@@ -77,12 +77,7 @@ export function Cadrage(props: Props) {
   const setOffset = (c: Cursor, ms: number) =>
     update((p) => {
       const b = autoBounds(p)[c.word]!;
-      const base = c.edge === "start" ? b.start : b.end;
-      const r = cursorRange(p, c.word, c.edge);
-      const t = Math.min(r.hi, Math.max(r.lo, base + ms / 1000));
-      const v = Math.round((t - base) * 1000);
-      if (c.edge === "start") p.words[c.word]!.startOffset = v;
-      else p.words[c.word]!.endOffset = v;
+      moveFrontier(p, c.word, c.edge, (c.edge === "start" ? b.start : b.end) + ms / 1000);
       return p;
     });
   const reset = () =>
