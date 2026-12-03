@@ -25,7 +25,7 @@ const source = resolve(file ?? ".");
 if (command === "prepare") {
   const p = await prepare(source, { model: modelPath(process.cwd()), repoRoot: process.cwd(), vadModel: vadModelPath(process.cwd()), onStep: (s) => console.log(`• ${s}`) });
   console.log("• Montage par Claude + amélioration image et son");
-  const [r] = await Promise.all([autoEdit(p), enhance(p, process.cwd())]);
+  const [r] = await Promise.all([autoEdit(p, process.cwd()), enhance(p, process.cwd())]);
   console.log(`  ${r.breaks} coupures de sous-titres, ${r.cuts} mots coupés, ${r.keptPauses} pauses gardées, accroche : « ${r.hook} »\n  ${r.notes}`);
 } else if (command === "pitch") {
   // Mesure les sauts d'intonation aux blancs d'un projet existant.
@@ -73,7 +73,7 @@ if (command === "prepare") {
   saveProject(p);
   console.log(`${moved} bords de mots rattrapés`);
 } else if (command === "auto") {
-  const r = await autoEdit(loadProject(source));
+  const r = await autoEdit(loadProject(source), process.cwd());
   console.log(`${r.breaks} coupures de sous-titres, ${r.cuts} mots coupés, ${r.keptPauses} pauses gardées, accroche : « ${r.hook} »\n${r.notes}`);
 } else if (command === "render") {
   let last = -1;

@@ -61,7 +61,7 @@ ipcMain.handle("prepare", async (e, source: string) => {
   let p = await prepare(source, { model: modelPath(repoRoot), repoRoot, vadModel: vadModelPath(repoRoot), onStep: step });
   step("Montage par Claude et amélioration de l'image et du son");
   // En parallèle, sur le même objet projet (chacun enregistre, le dernier enregistrement contient tout).
-  const [claude, look] = await Promise.allSettled([autoEdit(p), enhance(p, repoRoot)]);
+  const [claude, look] = await Promise.allSettled([autoEdit(p, repoRoot), enhance(p, repoRoot)]);
   // Sans Claude, le montage reste utilisable (sous-titres par la règle des N mots) ; sans amélioration, on lit la brute.
   if (claude.status === "rejected") console.error("Passe Claude échouée :", claude.reason);
   if (look.status === "rejected") console.error("Amélioration échouée :", look.reason);
@@ -84,7 +84,7 @@ ipcMain.handle("enhance", async (_e, project: Project) => {
 ipcMain.handle("auto-edit", async (_e, project: Project) => {
   const p = parseProject(project);
   save(p);
-  await autoEdit(p);
+  await autoEdit(p, repoRoot);
   lastWritten = readFileSync(projectFile(p.source), "utf8");
   return loadProject(p.source);
 });
