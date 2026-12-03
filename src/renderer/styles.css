@@ -115,4 +115,4 @@ body {
 .chip[data-suggested="true"] { border-style: dashed; border-color: var(--info); color: var(--info); background: var(--info-soft); }
 .chip[data-inactive="true"] { border-style: dotted; background: transparent; }
 .chip[aria-current="true"] { outline: 2px solid rgba(231, 111, 81, 0.6); outline-offset: 1px; color: var(--text); }
-.chip-text { font-size: 15px; font-weight: 400; text-decoration: line-through; color: var(--text-muted); white-space: normal; }
+

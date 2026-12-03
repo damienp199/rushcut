@@ -41,18 +41,23 @@ export function Document({ project, cuts, time, selected, filter, showDeleted, o
   const visible = (c: Cut) =>
     (filter === "all" && c.active) || (filter === "claude" && c.by === "claude") || (filter === "pause" && c.kind === "pause");
 
-  // Suite d'éléments dans l'ordre : mots gardés, coupes de mots (marqueur à la place des mots), blancs.
+  // Suite d'éléments dans l'ordre : mots, coupes de mots, blancs. Texte coupé affiché : chaque mot coupé
+  // reste un mot (barré), qu'on peut sélectionner et remettre en partie, suivi d'une petite étiquette ;
+  // masqué : un marqueur compact à la place des mots.
   const items = useMemo(() => {
     const wordCut = new Map(cuts.filter((c) => c.words).map((c) => [c.words![0], c]));
     const pauses = cuts.filter((c) => c.kind === "pause").sort((a, b) => a.baseStart - b.baseStart);
-    const out: ({ type: "word"; i: number } | { type: "cut"; cut: Cut })[] = [];
+    const out: ({ type: "word"; i: number; cut?: Cut } | { type: "cut"; cut: Cut; tag?: boolean })[] = [];
     let pi = 0;
     for (let i = 0; i < project.words.length; i++) {
       const w = project.words[i]!;
       while (pauses[pi] && pauses[pi]!.baseStart < w.start) out.push({ type: "cut", cut: pauses[pi++]! });
       const c = wordCut.get(i);
       if (c) {
-        out.push({ type: "cut", cut: c });
+        if (showDeleted) {
+          for (let k = c.words![0]; k <= c.words![1]; k++) out.push({ type: "word", i: k, cut: c });
+          out.push({ type: "cut", cut: c, tag: true });
+        } else out.push({ type: "cut", cut: c });
         i = c.words![1];
         continue;
       }
@@ -60,7 +65,7 @@ export function Document({ project, cuts, time, selected, filter, showDeleted, o
     }
     while (pauses[pi]) out.push({ type: "cut", cut: pauses[pi++]! });
     return out;
-  }, [project.words, cuts]);
+  }, [project.words, cuts, showDeleted]);
 
   const activeWord = project.words.findIndex((w) => !w.cut && time >= w.start && time < w.end);
   useEffect(() => {
@@ -104,10 +109,11 @@ export function Document({ project, cuts, time, selected, filter, showDeleted, o
           if (it.type === "cut") {
             const c = it.cut;
             if (!visible(c)) return null;
+            if (it.tag && !c.active) return null;
             const dur = c.end - c.start;
             return (
               <button
-                key={c.key}
+                key={`cut-${c.key}`}
                 className="chip"
                 data-suggested={c.suggested}
                 data-inactive={!c.active}
@@ -116,10 +122,11 @@ export function Document({ project, cuts, time, selected, filter, showDeleted, o
                 title={c.reason || undefined}
                 onClick={() => onSelectCut(c.key)}
               >
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <circle cx="6" cy="6" r="3" /><circle cx="6" cy="18" r="3" /><path d="M20 4 8.12 15.88" /><path d="M14.47 14.48 20 20" /><path d="M8.12 8.12 12 12" />
-                </svg>
-                {showDeleted && c.text && <span className="chip-text">{c.text}</span>}
+                {!it.tag && (
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <circle cx="6" cy="6" r="3" /><circle cx="6" cy="18" r="3" /><path d="M20 4 8.12 15.88" /><path d="M14.47 14.48 20 20" /><path d="M8.12 8.12 12 12" />
+                  </svg>
+                )}
                 <span>
                   {c.kind === "pause" ? "" : `${kindLabel(c.kind)} · `}
                   {c.active ? secs(Math.max(0, dur)) : "gardé"}
@@ -132,7 +139,7 @@ export function Document({ project, cuts, time, selected, filter, showDeleted, o
           if (editing === i) {
             return (
               <input
-                key={`w${i}`}
+                key={`t${i}`}
                 autoFocus
                 defaultValue={w.text.trim()}
                 className="field mx-0.5 w-32"
@@ -152,9 +159,13 @@ export function Document({ project, cuts, time, selected, filter, showDeleted, o
             );
           }
           const inSel = sel !== null && i >= sel[0] && i <= sel[1];
+          // Mot coupé affiché : barré, bleu-vert si c'est une suggestion de Claude, fond léger si sa coupe est sélectionnée.
+          const cutCls = it.cut
+            ? `line-through ${it.cut.suggested ? "text-info" : "text-muted"} ${selected === it.cut.key ? "bg-accent-soft" : ""}`
+            : "";
           const label = w.recovered && !w.text.trim() ? `≈ ${secs(w.end - w.start)}` : w.text.trim();
           return (
-            <Fragment key={`w${i}`}>
+            <Fragment key={`t${i}`}>
               <span
                 ref={i === activeWord ? activeRef : undefined}
                 onClick={(e) => {
@@ -170,7 +181,7 @@ export function Document({ project, cuts, time, selected, filter, showDeleted, o
                   }
                 }}
                 onDoubleClick={() => setEditing(i)}
-                className={`cursor-pointer rounded-[2px] ${w.recovered ? "italic text-recovered underline decoration-dotted" : ""} ${
+                className={`cursor-pointer rounded-[2px] ${cutCls} ${w.recovered ? "italic text-recovered underline decoration-dotted" : ""} ${
                   inSel ? "bg-accent-soft" : ""
                 } ${i === activeWord ? "bg-[rgba(233,196,106,0.45)]" : "hover:bg-hover"}`}
               >
