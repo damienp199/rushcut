@@ -26,7 +26,11 @@ if (!("rushcut" in window)) {
     enhance: async (p: Project) => p,
     montage: async (p: Project) => ({ key: montageKey(playbackSource(p), segments(p), FPS), url: "/montage.mp4" }),
     autoEdit: async (p: Project) => p,
-    askClaude: async () => "(mode développement : Claude n'est pas appelé)",
+    // Mode développement : Claude n'est pas appelé ; une demande sur une sélection la met en mot clé.
+    askClaude: async (_p: Project, _m: string, sel: [number, number] | null) => ({
+      reply: "(mode développement)",
+      ops: sel ? [{ op: "mot_cle" as const, de: sel[0], a: sel[1], oui: true }] : [],
+    }),
     onProjectChanged: noop,
     onPrepareStep: noop,
     onRenderProgress: noop,

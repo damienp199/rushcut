@@ -22,7 +22,7 @@ const api: RushcutApi = {
   autoEdit: (project) => ipcRenderer.invoke("auto-edit", project),
   reveal: (path) => ipcRenderer.invoke("reveal", path),
   openWorkspace: () => ipcRenderer.invoke("open-workspace"),
-  askClaude: (source, message) => ipcRenderer.invoke("ask-claude", source, message),
+  askClaude: (project, message, sel, history) => ipcRenderer.invoke("ask-claude", project, message, sel, history),
   onProjectChanged: listen("project-changed"),
   onPrepareStep: listen("prepare-step"),
   onRenderProgress: listen("render-progress"),

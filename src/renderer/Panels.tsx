@@ -1,4 +1,3 @@
-import { useState } from "react";
 import type { Cut } from "../core/cutlist";
 import { LOOKS, type Look, type Project } from "../core/project";
 import type { Issue } from "../core/verify";
@@ -7,11 +6,7 @@ const api = window.rushcut;
 const fmt = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
 type Update = (fn: (p: Project) => Project) => void;
 
-const Switch = ({ on, label, onChange }: { on: boolean; label: string; onChange(v: boolean): void }) => (
-  <button className="switch" role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)} />
-);
-
-/** Réglages de toute la vidéo, sous l'aperçu : accroche, sous-titres, zoom alterné, look. */
+/** Réglages de toute la vidéo, sous l'aperçu : accroche, look. */
 export function VideoSettings({ project, update, enhancing }: { project: Project; update: Update; enhancing: boolean }) {
   const s = project.settings;
   const set = <K extends keyof Project["settings"]>(k: K, v: Project["settings"][K]) => update((p) => ({ ...p, settings: { ...p.settings, [k]: v } }));
@@ -30,14 +25,6 @@ export function VideoSettings({ project, update, enhancing }: { project: Project
           onKeyDown={(e) => e.stopPropagation()}
         />
       </label>
-      <div className="flex min-h-7 items-center gap-2">
-        <span className="flex-1 text-muted">Sous-titres</span>
-        <Switch on={s.captions} label="Sous-titres" onChange={(v) => set("captions", v)} />
-      </div>
-      <div className="flex min-h-7 items-center gap-2">
-        <span className="flex-1 text-muted">Zoom alterné</span>
-        <Switch on={s.zoom} label="Zoom alterné" onChange={(v) => set("zoom", v)} />
-      </div>
       <div className="flex min-h-7 items-center gap-2">
         <span className="flex-1 text-muted">Look</span>
         <select className={`field w-[120px] ${enhancing ? "animate-pulse" : ""}`} aria-label="Look" title={enhancing ? "Application du look…" : undefined} value={s.look} onChange={(e) => set("look", e.target.value as Look)}>
@@ -98,72 +85,6 @@ export function ExportPanel(props: {
           </div>
         )}
         {render?.error && <pre className="m-0 max-h-40 overflow-auto whitespace-pre-wrap text-xs text-accent">{render.error}</pre>}
-      </div>
-    </div>
-  );
-}
-
-/** Barre Claude, sous le document : consignes en langage naturel, densité et relance de la passe. */
-export function ClaudeBar({ project, update, onEdited }: { project: Project; update: Update; onEdited(p: Project): void }) {
-  const [input, setInput] = useState("");
-  const [busy, setBusy] = useState<string | null>(null);
-  const [last, setLast] = useState<string | null>(null);
-
-  const send = async () => {
-    const text = input.trim();
-    if (!text || busy) return;
-    setInput("");
-    setBusy("Claude monte…");
-    try {
-      setLast(await api.askClaude(project.source, text));
-    } catch (e) {
-      setLast(`Erreur : ${String(e)}`);
-    } finally {
-      setBusy(null);
-    }
-  };
-  const rerun = async () => {
-    setBusy("Claude repasse sur toute la vidéo…");
-    try {
-      onEdited(await api.autoEdit(project));
-      setLast("Passe terminée.");
-    } catch (e) {
-      setLast(`Erreur : ${String(e)}`);
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  return (
-    <div className="flex flex-col gap-2 border-t border-line px-4 py-3">
-      {(last || busy) && <p className="m-0 text-muted">{busy ?? last}</p>}
-      <div className="flex flex-wrap items-center gap-2">
-        <input
-          className="field min-w-[240px] flex-1"
-          placeholder="Demander à Claude"
-          value={input}
-          disabled={!!busy}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && send()}
-        />
-        <label className="flex items-center gap-2 text-muted">
-          Densité
-          <select
-            className="field"
-            value={project.settings.density}
-            onChange={(e) => {
-              const density = e.target.value as Project["settings"]["density"];
-              update((p) => ({ ...p, settings: { ...p.settings, density } }));
-            }}
-          >
-            <option value="fidele">fidèle</option>
-            <option value="equilibre">équilibré</option>
-            <option value="serre">serré</option>
-          </select>
-        </label>
-        <button className="btn" disabled={!!busy} onClick={rerun}>
-          Relancer Claude
-        </button>
       </div>
     </div>
   );

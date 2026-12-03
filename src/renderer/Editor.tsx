@@ -7,9 +7,10 @@ import { montageKey, outputDuration, segments, toOutput } from "../core/timeline
 import type { Issue } from "../core/verify";
 import { Cadrage } from "./Cadrage";
 import { Document, type CutFilter } from "./Document";
-import { ClaudeBar, ExportPanel, Minimap, VideoSettings } from "./Panels";
+import { ClaudePanel } from "./ClaudePanel";
+import { ExportPanel, Minimap, VideoSettings } from "./Panels";
 import { Preview, type PreviewHandle } from "./Preview";
-import { SelectionPanel } from "./SelectionPanel";
+import { TextToolbar } from "./TextToolbar";
 
 const api = window.rushcut;
 const fmt = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
@@ -37,6 +38,7 @@ export function Editor({ initial, title, listOpen, onToggleList, onRendered }: P
   const [filter, setFilter] = useState<CutFilter>("all");
   const [showDeleted, setShowDeleted] = useState(false);
   const [loop, setLoop] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [rate, setRate] = useState(1);
   const [render, setRender] = useState<{ progress: number; output?: string; issues?: Issue[]; error?: string } | null>(null);
   const history = useRef<Project[]>([]);
@@ -46,6 +48,7 @@ export function Editor({ initial, title, listOpen, onToggleList, onRendered }: P
   const selRef = useRef<[number, number] | null>(null);
   const wordCount = useRef(0);
   const removeRef = useRef<() => void>(() => {});
+  const keysRef = useRef({ toggleEmphasis: () => {}, toggleBreak: () => {} });
 
   const segs = useMemo(() => segments(project), [project]);
   const cuts = useMemo(() => cutList(project), [project]);
@@ -146,6 +149,15 @@ export function Editor({ initial, title, listOpen, onToggleList, onRendered }: P
       if (e.key === " ") {
         e.preventDefault();
         preview.current?.toggle();
+      }
+      if (e.key.toLowerCase() === "b" && e.metaKey && selRef.current) {
+        e.preventDefault();
+        keysRef.current.toggleEmphasis();
+      }
+      // Entrée sur un bouton l'active : ce n'est pas une fin de sous-titre.
+      if (e.key === "Enter" && !e.metaKey && selRef.current && t.tagName !== "BUTTON") {
+        e.preventDefault();
+        keysRef.current.toggleBreak();
       }
       // ⌘L : boucle sur la sélection ; L : vitesse ×2 (à nouveau : ×1).
       if (e.key.toLowerCase() === "l" && e.metaKey) {
@@ -267,7 +279,26 @@ export function Editor({ initial, title, listOpen, onToggleList, onRendered }: P
       return p;
     });
 
+  // Mot clé (⌘B) et fin de sous-titre (Entrée) sur les mots gardés de la sélection.
+  const toggleEmphasis = () => {
+    if (!sel) return;
+    update((p) => {
+      const kept = p.words.slice(sel[0], sel[1] + 1).filter((w) => !w.cut);
+      const on = !kept.every((w) => w.emphasis);
+      for (const w of kept) w.emphasis = on;
+      return p;
+    });
+  };
+  const toggleBreak = () => {
+    if (!sel) return;
+    update((p) => {
+      const last = [...p.words.slice(sel[0], sel[1] + 1)].reverse().find((w) => !w.cut);
+      if (last) last.breakAfter = !last.breakAfter;
+      return p;
+    });
+  };
   removeRef.current = remove;
+  keysRef.current = { toggleEmphasis, toggleBreak };
 
   const doRender = async () => {
     setMode("export");
@@ -349,26 +380,27 @@ export function Editor({ initial, title, listOpen, onToggleList, onRendered }: P
         <div className="flex min-w-0 flex-1 flex-col">
           {mode === "montage" && (
             <>
-              <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2">
-                <div role="group" aria-label="Filtrer les passages retirés" className="flex gap-0.5">
-                  {([
-                    ["all", `Toutes · ${counts.all}`],
-                    ["claude", `Claude · ${counts.claude}`],
-                    ["pause", `Blancs · ${counts.pause}`],
-                  ] as [CutFilter, string][]).map(([f, txt]) => (
-                    <button key={f} className="seg" aria-pressed={filter === f} onClick={() => setFilter(f)}>
-                      {txt}
-                    </button>
-                  ))}
-                </div>
-                <label className="ml-auto flex items-center gap-2 text-muted">
-                  Afficher le texte retiré
-                  <button className="switch" role="switch" aria-checked={showDeleted} aria-label="Afficher le texte retiré" onClick={() => setShowDeleted((v) => !v)} />
-                </label>
-                <button className="btn" disabled={suggestions.length === 0} onClick={acceptAll}>
-                  Accepter les suggestions{suggestions.length ? ` · ${suggestions.length}` : ""}
-                </button>
-              </div>
+              <TextToolbar
+                project={project}
+                sel={sel}
+                cut={cut}
+                update={update}
+                onRemove={remove}
+                onRestore={restore}
+                onAccept={accept}
+                onHold={hold}
+                onToggleEmphasis={toggleEmphasis}
+                onToggleBreak={toggleBreak}
+                editing={editing}
+                onEditing={setEditing}
+                filter={filter}
+                onFilter={setFilter}
+                counts={counts}
+                showDeleted={showDeleted}
+                onShowDeleted={setShowDeleted}
+                suggestions={suggestions.length}
+                onAcceptAll={acceptAll}
+              />
               <Document
                 project={project}
                 cuts={cuts}
@@ -380,16 +412,17 @@ export function Editor({ initial, title, listOpen, onToggleList, onRendered }: P
                 sel={sel}
                 onSel={selectWords}
                 seek={(t) => preview.current?.seek(t)}
+                onEdit={() => setEditing(true)}
+                onRemoveBreak={(i) => update((p) => ((p.words[i]!.breakAfter = false), p))}
               />
+              <div className="pt-3">
+                <Minimap duration={project.duration} cuts={cuts} time={time} selected={selected} onSelect={selectCut} />
+              </div>
               {(sel || cut) && (
                 <Cadrage
                   project={project}
                   target={bandTarget}
                   update={update}
-                  onRemove={remove}
-                  onRestore={restore}
-                  onAccept={accept}
-                  onHold={hold}
                   onListen={listen}
                   loop={loop}
                   onToggleLoop={() => setLoop((v) => !v)}
@@ -397,25 +430,13 @@ export function Editor({ initial, title, listOpen, onToggleList, onRendered }: P
                   onRate={setRate}
                 />
               )}
-              <div className="pt-3">
-                <Minimap duration={project.duration} cuts={cuts} time={time} selected={selected} onSelect={selectCut} />
-              </div>
-              <ClaudeBar project={project} update={update} onEdited={(p) => setProject(p)} />
             </>
           )}
           {mode === "export" && <ExportPanel duration={total} render={render} onRender={doRender} onSeek={(t) => preview.current?.seek(t)} />}
         </div>
 
         {mode === "montage" && (
-          <SelectionPanel
-            project={project}
-            segs={segs}
-            sel={sel}
-            time={time}
-            update={update}
-            onClear={() => (setSel(null), setSelected(null))}
-            onSeek={(t) => preview.current?.seek(t)}
-          />
+          <ClaudePanel project={project} sel={sel} update={update} onEdited={(p) => setProject(p)} />
         )}
       </div>
     </div>

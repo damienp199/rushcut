@@ -1,4 +1,5 @@
 import type { Project } from "../core/project";
+import type { ChatAnswer, ChatTurn } from "./claude";
 import type { RenderResult } from "../engine/render";
 import type { VideoEntry } from "../engine/workspace";
 
@@ -21,7 +22,8 @@ export interface RushcutApi {
   autoEdit(project: Project): Promise<Project>;
   reveal(path: string): Promise<void>;
   openWorkspace(): Promise<void>;
-  askClaude(source: string, message: string): Promise<string>;
+  /** Chat : Claude voit les briques et la sélection, et renvoie des opérations à appliquer. */
+  askClaude(project: Project, message: string, sel: [number, number] | null, history: ChatTurn[]): Promise<ChatAnswer>;
   /** Le projet ouvert a été modifié hors de l'app (par Claude). */
   onProjectChanged(cb: (project: Project) => void): () => void;
   onPrepareStep(cb: (step: string) => void): () => void;

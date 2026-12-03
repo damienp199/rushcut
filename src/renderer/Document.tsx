@@ -16,6 +16,10 @@ interface Props {
   sel: [number, number] | null;
   onSel(sel: [number, number] | null): void;
   seek(t: number): void;
+  /** Double-clic sur un mot : corriger le texte de la sélection. */
+  onEdit(): void;
+  /** Clic sur une fin de sous-titre « | » : la retirer. */
+  onRemoveBreak(i: number): void;
 }
 
 const KIND_LABEL: Record<string, string> = {
@@ -33,7 +37,7 @@ export const secs = (v: number) => `${v.toFixed(v < 10 ? 2 : 1).replace(".", ","
  * Mots : glisser = sélectionner (la bande du bas et la colonne de droite l'éditent) ; clic = aller au mot ;
  * Maj+clic = étendre la sélection.
  */
-export function Document({ project, cuts, time, selected, filter, showDeleted, onSelectCut, sel, onSel, seek }: Props) {
+export function Document({ project, cuts, time, selected, filter, showDeleted, onSelectCut, sel, onSel, seek, onEdit, onRemoveBreak }: Props) {
   // Sélection au glissé : ancre au mousedown, extension au survol tant que le bouton est enfoncé.
   const drag = useRef<{ anchor: number; moved: boolean } | null>(null);
   useEffect(() => {
@@ -147,14 +151,25 @@ export function Document({ project, cuts, time, selected, filter, showDeleted, o
                   d.moved = true;
                   onSel([Math.min(d.anchor, i), Math.max(d.anchor, i)]);
                 }}
+                onDoubleClick={() => (onSel([i, i]), onEdit())}
                 data-word={i}
-                className={`cursor-text rounded-[2px] ${cutCls} ${w.recovered ? "italic text-recovered underline decoration-dotted" : ""} ${
+                className={`cursor-text rounded-[2px] ${cutCls} ${w.emphasis && !w.cut ? "font-bold text-success" : ""} ${w.recovered ? "italic text-recovered underline decoration-dotted" : ""} ${
                   inSel ? "" : i === activeWord ? "bg-[rgba(233,196,106,0.45)]" : "hover:bg-hover"
                 }`}
               >
                 {label}
               </span>
-              {w.breakAfter && <span className="px-0.5 text-faint" aria-hidden="true">|</span>}
+              {w.breakAfter && !w.cut && (
+                <button
+                  className="cursor-pointer px-0.5 text-faint hover:text-accent"
+                  aria-label={`Retirer la fin de sous-titre après « ${w.text.trim()} »`}
+                  title="Retirer la fin de sous-titre"
+                  onMouseDown={(e) => e.stopPropagation()}
+                  onClick={() => onRemoveBreak(i)}
+                >
+                  |
+                </button>
+              )}
               {!lastInSel && " "}
             </Fragment>
           );

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { autoBounds, cursorRange, keptBounds } from "../core/bounds";
 import type { Cut } from "../core/cutlist";
 import type { Project } from "../core/project";
-import { kindLabel, secs } from "./Document";
+import { secs } from "./Document";
 
 const api = window.rushcut;
 const BARS = 200;
@@ -19,10 +19,6 @@ interface Props {
   project: Project;
   target: BandTarget;
   update(fn: (p: Project) => Project): void;
-  onRemove(): void;
-  onRestore(range: [number, number]): void;
-  onAccept(cut: Cut): void;
-  onHold(cut: Cut, hold: boolean): void;
   onListen(): void;
   loop: boolean;
   onToggleLoop(): void;
@@ -41,17 +37,14 @@ const Icon = ({ d, size = 15 }: { d: string[]; size?: number }) => (
     ))}
   </svg>
 );
-const TRASH = ["M3 6h18", "M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6", "M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"];
 const UNDO = ["M3 12a9 9 0 1 0 3-6.7L3 8", "M3 3v5h5"];
-const KEEP = ["M8 3H5a2 2 0 0 0-2 2v3", "M21 8V5a2 2 0 0 0-2-2h-3", "M3 16v3a2 2 0 0 0 2 2h3", "M16 21h3a2 2 0 0 0 2-2v-3"];
 const LOOP = ["m17 2 4 4-4 4", "M3 11v-1a4 4 0 0 1 4-4h14", "m7 22-4-4 4-4", "M21 13v1a4 4 0 0 1-4 4H3"];
 
 const fmtMs = (v: number) => (v === 0 ? "±0 ms" : `${v > 0 ? "+" : "−"}${Math.abs(Math.round(v))} ms`);
 
 /**
- * La bande d'édition, sous le texte : l'audio de la sélection. Une action principale (retirer, remettre,
- * accepter, garder ce blanc), l'écoute, la boucle (⌘L) et la vitesse (L), puis la forme d'onde où chaque mot
- * est un bloc entre deux frontières. Tout ce qui est hors d'un bloc est retiré ; on déplace une frontière à la
+ * La bande du bas : l'audio de la sélection. L'écoute, la boucle (⌘L) et la vitesse (L), puis la forme
+ * d'onde où chaque mot est un bloc entre deux frontières. Tout ce qui est hors d'un bloc est retiré ; on déplace une frontière à la
  * souris ou avec ± (Maj : une image).
  */
 export function Cadrage(props: Props) {
@@ -147,72 +140,12 @@ export function Cadrage(props: Props) {
   const onUp = () => (drag.current = null);
   const step = (c: Cursor, dir: 1 | -1, e: { shiftKey: boolean }) => setOffset(c, offset(c) + dir * (e.shiftKey ? 33 : 10));
 
-  // Action principale selon ce qui est sélectionné.
-  const allCut = sel ? words.slice(sel[0], sel[1] + 1).every((w) => w.cut) : false;
-  let main: React.ReactNode;
-  if (sel && !allCut)
-    main = (
-      <button className="btn h-[30px] min-w-[128px] bg-bg font-semibold" onClick={props.onRemove}>
-        <Icon d={TRASH} />
-        Retirer
-        <span className="ml-auto">
-          <Kbd>⌫</Kbd>
-        </span>
-      </button>
-    );
-  else if (cut?.suggested)
-    main = (
-      <span className="flex items-center gap-2">
-        <button className="btn h-[30px] border-info bg-info-soft font-semibold" onClick={() => props.onAccept(cut)}>
-          Accepter
-        </button>
-        <button className="btn h-[30px]" onClick={() => cut.words && props.onRestore(cut.words)}>
-          Refuser
-        </button>
-        <span className="text-info" title={cut.reason || undefined}>
-          {kindLabel(cut.kind)}
-        </span>
-      </span>
-    );
-  else if (sel && allCut) {
-    const whole = cut?.words && (cut.words[0] !== sel[0] || cut.words[1] !== sel[1]) ? cut.words : null;
-    const count = sel[1] - sel[0] + 1;
-    main = (
-      <span className="flex items-center gap-3">
-        <button className="btn h-[30px] min-w-[128px] bg-bg font-semibold" onClick={() => props.onRestore(sel)}>
-          <Icon d={UNDO} />
-          {whole ? `Remettre ${count > 1 ? `ces ${count} mots` : "ce mot"}` : "Remettre"}
-        </button>
-        {whole && (
-          <button className="text-muted underline decoration-[rgba(0,0,0,0.25)]" onClick={() => props.onRestore(whole)}>
-            tout le passage
-          </button>
-        )}
-      </span>
-    );
-  } else if (cut?.kind === "pause")
-    main = (
-      <button className="btn h-[30px] min-w-[128px] bg-bg font-semibold" onClick={() => props.onHold(cut, cut.active)}>
-        <Icon d={cut.active ? KEEP : TRASH} />
-        {cut.active ? "Garder ce blanc" : "Retirer ce blanc"}
-      </button>
-    );
-  else if (cut?.words)
-    main = (
-      <button className="btn h-[30px] min-w-[128px] bg-bg font-semibold" onClick={() => props.onRestore(cut.words!)}>
-        <Icon d={UNDO} />
-        Remettre
-      </button>
-    );
-
   const loopFrom = cursors.length ? Math.min(...cursors.map(at)) : from;
   const loopTo = cursors.length ? Math.max(...cursors.map(at)) : to;
 
   return (
-    <section aria-label="Édition" className="flex shrink-0 flex-col gap-2.5 border-t border-line bg-sunken px-4 pt-3 pb-4">
+    <section aria-label="Audio" className="flex shrink-0 flex-col gap-2.5 border-t border-line bg-sunken px-4 pt-3 pb-4">
       <div className="flex flex-wrap items-center gap-2">
-        {main}
-        <span className="mx-1 h-5 w-px bg-line" />
         <button className="btn h-[30px]" onClick={props.onListen} title="Lecture / pause">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
             <polygon points="6 4 20 12 6 20 6 4" />
