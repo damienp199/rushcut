@@ -1,5 +1,5 @@
 import type { Project } from "./project";
-import { pauseKept } from "./prosody";
+import { cutIntervals } from "./cutlist";
 
 export interface Interval {
   start: number;
@@ -24,30 +24,14 @@ const ZOOM_MIN_HOLD = 2.5;
 /** Un segment plus court ne déclenche jamais de changement de zoom. */
 const ZOOM_MIN_SEGMENT = 0.8;
 
-const MIN_CUT = 0.05;
 const MIN_KEEP = 0.12;
 
-/** Passages retirés de la source : blancs coupés (moins la marge) + mots coupés. */
+/**
+ * Passages retirés de la source : chaque coupe active (blanc moins l'air gardé, suite de mots coupés),
+ * réglages manuels compris (core/cutlist.ts), fusionnés.
+ */
 export function removedIntervals(p: Project): Interval[] {
-  const raw: Interval[] = [];
-  for (const s of p.silences) {
-    if (!s.cut) continue;
-    // Air gardé selon le raccord (fin de phrase, virgule, pleine phrase, saut d'intonation), moitié de chaque côté.
-    const pad = pauseKept(p, s) / 2;
-    const start = s.start === 0 ? 0 : s.start + pad;
-    const end = s.end >= p.duration ? p.duration : s.end - pad;
-    if (end - start > MIN_CUT) raw.push({ start, end });
-  }
-  // Un mot coupé emporte la moitié de l'espace qui le sépare de ses voisins : rien du mot ne reste audible.
-  p.words.forEach((w, i) => {
-    if (!w.cut) return;
-    const prev = p.words[i - 1];
-    const next = p.words[i + 1];
-    const start = prev && prev.end <= w.start ? (prev.end + w.start) / 2 : w.start;
-    const end = next && next.start >= w.end ? (w.end + next.start) / 2 : w.end;
-    raw.push({ start, end });
-  });
-  return merge(raw);
+  return merge(cutIntervals(p).map(({ start, end }) => ({ start, end })));
 }
 
 export function merge(list: Interval[]): Interval[] {
@@ -247,14 +231,16 @@ export function timedCaptions(p: Project, segs: Segment[]): TimedCaption[] {
 }
 
 /** Version de l'assemblage du montage : l'incrémenter fait réassembler les montages en cache. */
-export const MONTAGE_VERSION = 2;
+export const MONTAGE_VERSION = 3;
 
 /**
  * Empreinte du montage (fichier lu + bornes des segments) : change dès qu'une coupe change.
  * Sert à savoir si le fichier de montage continu (engine/montage.ts) est à jour.
  */
-export function montageKey(source: string, segs: Segment[], fps: number): string {
-  const text = `${MONTAGE_VERSION}|${source}|` + frameSegments(segs, fps).map((f) => `${f.srcFrom}:${f.to - f.from}`).join(",");
+export function montageKey(source: string, segs: Segment[], fps: number, p?: Project): string {
+  // Les fondus imposés changent le son sans changer les coupes : ils entrent aussi dans l'empreinte.
+  const fades = p ? Object.entries(p.adjust).filter(([, a]) => a.fade !== undefined).map(([k, a]) => `${k}=${a.fade}`).join(",") : "";
+  const text = `${MONTAGE_VERSION}|${source}|${fades}|` + frameSegments(segs, fps).map((f) => `${f.srcFrom}:${f.to - f.from}`).join(",");
   let h = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) {
     h ^= text.charCodeAt(i);

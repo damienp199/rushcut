@@ -5,6 +5,7 @@ import { parseProject, type Project } from "../core/project";
 import { autoEdit } from "../engine/autoedit";
 import { enhance } from "../engine/enhance";
 import { buildMontage } from "../engine/montage";
+import { waveform } from "../engine/waveform";
 import { modelPath, vadModelPath } from "../engine/config";
 import { prepare } from "../engine/prepare";
 import { render } from "../engine/render";
@@ -47,6 +48,7 @@ function save(project: Project) {
 const media = startMediaServer();
 ipcMain.handle("media-url", async (_e, path: string) => (await media).url(path));
 ipcMain.handle("list-videos", () => listVideos());
+ipcMain.handle("waveform", (_e, source: string, from: number, to: number, n: number) => waveform(source, from, to, n));
 ipcMain.handle("load", (_e, source: string) => {
   if (!existsSync(projectFile(source))) return null;
   watchProject(source);

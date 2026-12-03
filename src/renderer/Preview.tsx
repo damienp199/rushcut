@@ -9,6 +9,8 @@ export interface PreviewHandle {
   /** Aller à un instant de la vidéo source. */
   seek(t: number): void;
   toggle(): void;
+  /** Joue la vidéo montée entre deux instants de sortie (s), puis s'arrête : « Écouter le raccord ». */
+  playRange(from: number, to: number): void;
 }
 
 interface Props {
@@ -28,10 +30,19 @@ export const Preview = forwardRef<PreviewHandle, Props>(function Preview({ proje
   const segsRef = useRef(segs);
   segsRef.current = segs;
   const [frame, setFrame] = useState(0);
+  const stopTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useImperativeHandle(ref, () => ({
     seek: (t) => player.current?.seekTo(Math.round(toOutput(segsRef.current, t) * FPS)),
     toggle: () => player.current?.toggle(),
+    playRange: (from, to) => {
+      const p = player.current;
+      if (!p) return;
+      clearTimeout(stopTimer.current);
+      p.seekTo(Math.max(0, Math.round(from * FPS)));
+      p.play();
+      stopTimer.current = setTimeout(() => p.pause(), Math.max(0, to - from) * 1000);
+    },
   }));
 
   useEffect(() => {
@@ -54,7 +65,7 @@ export const Preview = forwardRef<PreviewHandle, Props>(function Preview({ proje
   const total = durationInFrames(project);
 
   return (
-    <div className="w-full overflow-hidden rounded-xl bg-black" style={{ aspectRatio: `${width} / ${height}` }}>
+    <div className="w-full overflow-hidden rounded-lg border border-line bg-video" style={{ aspectRatio: `${width} / ${height}` }}>
       <Player
         ref={player}
         component={Main}

@@ -12,6 +12,7 @@ const listen =
 const api: RushcutApi = {
   listVideos: () => ipcRenderer.invoke("list-videos"),
   mediaUrl: (path) => ipcRenderer.invoke("media-url", path),
+  waveform: (source, from, to, n) => ipcRenderer.invoke("waveform", source, from, to, n),
   prepare: (source) => ipcRenderer.invoke("prepare", source),
   load: (source) => ipcRenderer.invoke("load", source),
   save: (project) => ipcRenderer.invoke("save", project),

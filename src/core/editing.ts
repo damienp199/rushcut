@@ -44,7 +44,8 @@ export function applyEdit(p: Project, r: EditResponse): EditStats {
   const valid = (i: unknown): i is number => Number.isInteger(i) && (i as number) >= 0 && (i as number) < n;
 
   for (const w of p.words) {
-    if (w.cutType) {
+    // Une coupe validée par l'utilisateur reste telle quelle.
+    if (w.cutType && !w.accepted) {
       w.cut = false;
       delete w.cutType;
       delete w.cutReason;

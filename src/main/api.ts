@@ -7,6 +7,8 @@ export interface RushcutApi {
   listVideos(): Promise<VideoEntry[]>;
   /** URL http locale d'une vidéo (pour l'aperçu Remotion). */
   mediaUrl(path: string): Promise<string>;
+  /** Forme d'onde d'un passage de la source : n crêtes entre 0 et 1. */
+  waveform(source: string, from: number, to: number, n: number): Promise<number[]>;
   prepare(source: string): Promise<Project>;
   load(source: string): Promise<Project | null>;
   save(project: Project): Promise<void>;

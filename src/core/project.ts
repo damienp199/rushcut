@@ -19,6 +19,8 @@ export const Word = z.object({
    */
   recovered: z.boolean().default(false),
   cutReason: z.string().optional(),
+  /** Coupe de Claude validée par l'utilisateur : gardée telle quelle quand Claude repasse. */
+  accepted: z.boolean().default(false),
 });
 export type Word = z.infer<typeof Word>;
 
@@ -34,6 +36,19 @@ export const Silence = z.object({
   pitchJump: z.number().optional(),
 });
 export type Silence = z.infer<typeof Silence>;
+
+/** Réglage manuel d'une coupe (éditeur de raccord). Clé : « s<blanc> » ou « w<premier mot> » (core/cutlist.ts). */
+export const Adjust = z.object({
+  /** Décalage du début de la coupe (fin du plan A), en ms ; positif = plus tard. */
+  start: z.number().default(0),
+  /** Décalage de la fin de la coupe (début du plan B), en ms ; positif = plus tard. */
+  end: z.number().default(0),
+  /** Air gardé imposé (blancs seulement) ; absent = automatique (ponctuation, intonation). */
+  air: z.enum(["serre", "virgule", "phrase"]).optional(),
+  /** Fondu du son imposé (ms) ; absent = automatique. */
+  fade: z.number().optional(),
+});
+export type Adjust = z.infer<typeof Adjust>;
 
 export const Profile = z.enum(["short", "long"]);
 export type Profile = z.infer<typeof Profile>;
@@ -88,6 +103,8 @@ export const Project = z.object({
   /** Version améliorée de la source (image + son), utilisée par l'aperçu et le rendu ; et le look qu'elle porte. */
   enhanced: z.object({ file: z.string(), look: Look, version: z.number().default(1) }).optional(),
   words: z.array(Word),
+  /** Réglages manuels des coupes, par clé de coupe. */
+  adjust: z.record(z.string(), Adjust).default({}),
   silences: z.array(Silence),
 });
 export type Project = z.infer<typeof Project>;

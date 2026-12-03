@@ -5,12 +5,19 @@ import { Editor } from "./Editor";
 
 const api = window.rushcut;
 
+const STATUS: Record<VideoEntry["status"], { label: string; cls: string }> = {
+  brut: { label: "Brut", cls: "badge" },
+  prêt: { label: "En montage", cls: "badge badge-info" },
+  rendu: { label: "Exporté", cls: "badge badge-accent" },
+};
+
 export function App() {
   const [videos, setVideos] = useState<VideoEntry[]>([]);
   const [selected, setSelected] = useState<VideoEntry | null>(null);
   const [project, setProject] = useState<Project | null>(null);
   const [step, setStep] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [listOpen, setListOpen] = useState(true);
 
   const refresh = useCallback(() => api.listVideos().then(setVideos), []);
   useEffect(() => {
@@ -41,60 +48,67 @@ export function App() {
   };
 
   return (
-    <div className="flex h-full">
-      <aside className="flex w-64 shrink-0 flex-col border-r border-neutral-800 bg-neutral-900">
-        <div className="drag flex h-12 items-end justify-between px-4 pb-2">
-          <span className="pl-16 text-sm font-semibold tracking-wide">Rushcut</span>
-          <button className="no-drag text-xs text-neutral-400 hover:text-white" onClick={() => api.openWorkspace()}>
-            Dossier
-          </button>
-        </div>
-        <div className="flex-1 overflow-y-auto p-2">
-          {videos.length === 0 && (
-            <p className="p-3 text-xs text-neutral-500">Dépose une vidéo dans montage/brut pour commencer.</p>
-          )}
-          {videos.map((v) => (
-            <button
-              key={v.id}
-              onClick={() => open(v)}
-              className={`mb-1 w-full rounded-md px-3 py-2 text-left text-sm ${
-                selected?.id === v.id ? "bg-neutral-700" : "hover:bg-neutral-800"
-              }`}
-            >
-              <div className="truncate">{v.name}</div>
-              <div
-                className={`text-xs ${
-                  v.status === "rendu" ? "text-emerald-400" : v.status === "prêt" ? "text-amber-400" : "text-neutral-500"
-                }`}
-              >
-                {v.status}
-              </div>
+    <div className="flex h-full bg-bg text-ink">
+      {listOpen && (
+        <aside aria-label="Vidéos" className="flex w-60 shrink-0 flex-col border-r border-line bg-sunken">
+          <div className="drag flex h-11 items-end justify-between px-3 pb-2">
+            <span className="pl-16 font-semibold">Vidéos</span>
+            <button className="no-drag btn-icon btn" aria-label="Ouvrir le dossier de travail" title="Ouvrir le dossier" onClick={() => api.openWorkspace()}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" />
+              </svg>
             </button>
-          ))}
-        </div>
-      </aside>
+          </div>
+          <div className="flex-1 overflow-y-auto px-2 pb-2">
+            {videos.length === 0 && <p className="p-3 text-xs text-muted">Dépose une vidéo dans montage/brut pour commencer.</p>}
+            {videos.map((v) => (
+              <button
+                key={v.id}
+                onClick={() => open(v)}
+                aria-current={selected?.id === v.id}
+                className={`mb-0.5 flex w-full flex-col gap-1 rounded-md px-2.5 py-2 text-left ${selected?.id === v.id ? "bg-hover" : "hover:bg-hover"}`}
+              >
+                <span className="truncate font-medium">{v.name.split("/").pop()}</span>
+                <span className="flex items-center gap-2 text-xs text-muted">
+                  <span className={STATUS[v.status].cls}>{STATUS[v.status].label}</span>
+                  <span className="truncate">{v.name.includes("/") ? v.name.split("/")[0] : ""}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+        </aside>
+      )}
 
       <main className="min-w-0 flex-1">
         {!selected && (
-          <div className="flex h-full items-center justify-center text-neutral-500">Choisis une vidéo à gauche.</div>
+          <div className="drag flex h-full items-center justify-center text-muted">Choisis une vidéo à gauche.</div>
         )}
         {selected && !project && (
-          <div className="flex h-full flex-col items-center justify-center gap-4">
-            <div className="text-lg">{selected.name}</div>
+          <div className="drag flex h-full flex-col items-center justify-center gap-4">
+            <div className="text-[21px] font-semibold">{selected.name.split("/").pop()}</div>
             {step ? (
-              <div className="text-sm text-neutral-400">{step}…</div>
+              <div className="text-muted">{step}…</div>
             ) : (
-              <button onClick={prepare} className="rounded-lg bg-white px-5 py-2.5 font-medium text-black hover:bg-neutral-200">
+              <button onClick={prepare} className="no-drag btn btn-primary">
                 Préparer le montage
               </button>
             )}
-            <p className="max-w-sm text-center text-xs text-neutral-500">
-              Transcription et détection des blancs. Environ 10 secondes par minute de vidéo.
+            <p className="max-w-sm text-center text-xs text-muted">
+              Transcription, détection des blancs, amélioration de l'image et du son, première passe de Claude. Environ 1 min pour 3 min de vidéo.
             </p>
-            {error && <pre className="max-w-xl whitespace-pre-wrap text-xs text-red-400">{error}</pre>}
+            {error && <pre className="max-w-xl whitespace-pre-wrap text-xs text-accent">{error}</pre>}
           </div>
         )}
-        {selected && project && <Editor key={selected.id} initial={project} onRendered={refresh} />}
+        {selected && project && (
+          <Editor
+            key={selected.id}
+            initial={project}
+            title={selected.name.split("/").pop() ?? ""}
+            listOpen={listOpen}
+            onToggleList={() => setListOpen((o) => !o)}
+            onRendered={refresh}
+          />
+        )}
       </main>
     </div>
   );

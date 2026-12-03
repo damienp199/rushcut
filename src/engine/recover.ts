@@ -68,7 +68,7 @@ export async function recoverGaps(words: Word[], silences: Interval[], wav: stri
 
   const added: Word[] = gaps.flatMap((g, i) => {
     const tokens = texts[i]!.split(/\s+/).filter(isWord);
-    const base = { cut: false, breakAfter: false, emphasis: false, recovered: true };
+    const base = { cut: false, breakAfter: false, emphasis: false, recovered: true, accepted: false };
     // Rien de confirmé. Court : respiration, débord d'un mot voisin ou bruit → rien (couper ça en pleine phrase
     // donne une coupe brutale). Long (≥ 0,8 s) : bredouillement probable → élément « ≈ » coupable.
     if (tokens.length === 0) return g.end - g.start >= MIN_STAMMER ? [{ ...base, text: "", start: g.start, end: g.end }] : [];
