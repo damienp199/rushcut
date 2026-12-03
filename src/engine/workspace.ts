@@ -2,7 +2,7 @@ import { reference, type Reference } from "../core/learning";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
-import { parseProject, type Project } from "../core/project";
+import { Look, parseProject, type Project } from "../core/project";
 
 const VIDEO_EXT = new Set([".mp4", ".mov", ".m4v", ".mkv", ".webm"]);
 const FINAL = "_final";
@@ -11,40 +11,43 @@ const INBOX = "_inbox";
 const SETTLED = 5000;
 
 /**
- * Deux dossiers, réglés dans ~/.config/rushcut/config.json (l'app et la ligne de commande les partagent) :
+ * Réglages de l'app, dans ~/.config/rushcut/config.json (l'app et la ligne de commande les partagent) :
+ * le look de toutes les vidéos (cinéma par défaut), et deux dossiers :
  * - le dossier des projets (défaut ~/Desktop/montage) : un dossier par projet, déplaçable tel quel (ADR 0017) :
  *   <projet>/<vidéo originale>   <projet>/<vidéo>_final.mp4   <projet>/rushcut/ (projet.json, cache/) ;
  * - l'inbox, où l'on dépose les vidéos (défaut <dossier des projets>/_inbox, en tête dans le Finder).
  * RUSHCUT_DIR impose le dossier des projets et ignore la configuration (tests).
  * Tous les chemins d'un projet se déduisent de sa vidéo originale, qui est à la racine de son dossier.
  */
-export interface Folders {
+export interface Config {
   dossier: string;
   inbox: string;
+  look: Look;
 }
 const configFile = () => join(homedir(), ".config", "rushcut", "config.json");
 
-export function folders(): Folders {
-  if (process.env.RUSHCUT_DIR) return { dossier: process.env.RUSHCUT_DIR, inbox: join(process.env.RUSHCUT_DIR, INBOX) };
-  let c: Partial<Folders> = {};
+export function config(): Config {
+  if (process.env.RUSHCUT_DIR) return { dossier: process.env.RUSHCUT_DIR, inbox: join(process.env.RUSHCUT_DIR, INBOX), look: "cinema" };
+  let c: Partial<Config> = {};
   try {
     c = JSON.parse(readFileSync(configFile(), "utf8"));
   } catch {
     // Pas encore de configuration : valeurs par défaut.
   }
   const dossier = c.dossier ?? join(homedir(), "Desktop", "montage");
-  return { dossier, inbox: c.inbox ?? join(dossier, INBOX) };
+  const look = Look.safeParse(c.look);
+  return { dossier, inbox: c.inbox ?? join(dossier, INBOX), look: look.success ? look.data : "cinema" };
 }
 
-export function setFolders(f: Partial<Folders>): Folders {
-  const next = { ...folders(), ...f };
+export function setConfig(f: Partial<Config>): Config {
+  const next = { ...config(), ...f };
   mkdirSync(dirname(configFile()), { recursive: true });
   writeFileSync(configFile(), JSON.stringify(next, null, 2) + "\n");
   return next;
 }
 
-export const workspaceDir = () => folders().dossier;
-export const inboxDir = () => folders().inbox;
+export const workspaceDir = () => config().dossier;
+export const inboxDir = () => config().inbox;
 
 export const projectRoot = (source: string) => dirname(source);
 /** Dossier système du projet : projet.json et ce qui ne se régénère pas. */

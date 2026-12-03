@@ -54,25 +54,11 @@ export function ClaudePanel({ project, sel, update, onEdited }: Props) {
       setBusy(false);
     }
   };
-  const rerun = async () => {
-    setBusy(true);
-    try {
-      onEdited(await api.autoEdit(project));
-      setHistory((h) => [...h, { role: "claude", text: "Passe complète refaite. Tes choix manuels sont gardés." }]);
-    } catch (e) {
-      setHistory((h) => [...h, { role: "claude", text: `Erreur : ${String(e)}` }]);
-    } finally {
-      setBusy(false);
-    }
-  };
 
   return (
     <aside aria-label="Claude" className="flex w-[320px] shrink-0 flex-col border-l border-line bg-sunken">
       <div className="flex items-center gap-2 border-b border-line px-4 py-2.5">
         <span className="flex-1 font-semibold">Claude</span>
-        <button className="btn btn-icon" disabled={busy} aria-label="Relancer Claude" title="Relancer Claude sur toute la vidéo" onClick={rerun}>
-          <Icon d={["M21 12a9 9 0 1 1-3-6.7L21 8", "M21 3v5h-5"]} />
-        </button>
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
         {history.map((t, k) => (

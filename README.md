@@ -26,7 +26,7 @@ Le modèle d'alignement des mots (`models/mms-align.onnx`, 1,2 Go) se téléchar
 pnpm start
 ```
 
-1. Dépose une vidéo dans l'inbox (`~/Desktop/montage/_inbox/` par défaut ; les deux dossiers se règlent dans l'app ou avec `pnpm rushcut dossiers`). Elle part dans son propre dossier de projet et se prépare toute seule (environ 1 min pour 3 min de vidéo) ; app fermée : `pnpm rushcut import`.
+1. Dépose une vidéo dans l'inbox (`~/Desktop/montage/_inbox/` par défaut ; dossiers et look se règlent dans l'app (roue) ou avec `pnpm rushcut reglages`). Elle part dans son propre dossier de projet et se prépare toute seule (environ 1 min pour 3 min de vidéo) ; app fermée : `pnpm rushcut import`.
 2. Ouvre-la dans l'app. Corrige dans la transcription, ou demande à Claude dans le chat (« coupe le passage sur… », « accroche plus courte »).
 3. **Exporter** → `<vidéo>_final.mp4` arrive dans le dossier du projet, vérifié automatiquement ; l'export continue si tu changes de vidéo ou fermes l'app.
 

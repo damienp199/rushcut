@@ -3,13 +3,13 @@ import { spawn } from "node:child_process";
 import { existsSync, readFileSync, watch, type FSWatcher } from "node:fs";
 import { join } from "node:path";
 import { parseProject, type Project } from "../core/project";
-import { autoEdit } from "../engine/autoedit";
 import { buildMontage } from "../engine/montage";
 import { waveform } from "../engine/waveform";
 import { status, type ProjectStatus } from "../engine/pipeline";
 import { killChildren, withHomebrewPath } from "../engine/run";
 import { cancelTask } from "../engine/tasks";
-import { folders, loadProject, projectDir, projectFile, readProject, saveProject, setFolders, workspaceDir, type Folders } from "../engine/workspace";
+import { config, loadProject, projectDir, projectFile, readProject, saveProject, setConfig, workspaceDir } from "../engine/workspace";
+import type { Look } from "../core/project";
 import { startMediaServer } from "../engine/media-server";
 import { askClaude, type ChatTurn } from "./claude";
 
@@ -58,7 +58,7 @@ let folderWatchers: FSWatcher[] = [];
 let last: ProjectStatus[] = [];
 function watchFolders() {
   for (const w of folderWatchers) w.close();
-  const { dossier, inbox } = folders();
+  const { dossier, inbox } = config();
   let statusTimer: NodeJS.Timeout | undefined;
   let importTimer: NodeJS.Timeout | undefined;
   const changed = () => {
@@ -98,11 +98,12 @@ function sendStatus() {
 const media = startMediaServer();
 ipcMain.handle("media-url", async (_e, path: string) => (await media).url(path));
 ipcMain.handle("status", () => (last = status()));
-ipcMain.handle("folders", () => folders());
-ipcMain.handle("choose-folder", async (_e, kind: keyof Folders) => {
-  const r = await dialog.showOpenDialog(win!, { defaultPath: folders()[kind], properties: ["openDirectory", "createDirectory"] });
-  if (r.canceled || !r.filePaths[0]) return folders();
-  const f = setFolders({ [kind]: r.filePaths[0] });
+ipcMain.handle("config", () => config());
+ipcMain.handle("set-look", (_e, look: Look) => setConfig({ look }));
+ipcMain.handle("choose-folder", async (_e, kind: "dossier" | "inbox") => {
+  const r = await dialog.showOpenDialog(win!, { defaultPath: config()[kind], properties: ["openDirectory", "createDirectory"] });
+  if (r.canceled || !r.filePaths[0]) return config();
+  const f = setConfig({ [kind]: r.filePaths[0] });
   watchFolders();
   sendStatus();
   launch("import");
@@ -124,13 +125,6 @@ ipcMain.handle("export", (_e, project: Project) => {
 ipcMain.handle("retry-export", (_e, source: string) => launch("export", source));
 ipcMain.handle("cancel", (_e, source: string) => void cancelTask(source));
 ipcMain.handle("prepare", (_e, source: string) => launch("prepare", source));
-ipcMain.handle("auto-edit", async (_e, project: Project) => {
-  const p = parseProject(project);
-  save(p);
-  await autoEdit(p, repoRoot);
-  lastWritten = readFileSync(projectFile(p.source), "utf8");
-  return loadProject(p.source);
-});
 ipcMain.handle("montage", async (_e, project: Project) => {
   const m = await buildMontage(parseProject(project));
   return { key: m.key, url: (await media).url(m.file) };

@@ -1,5 +1,6 @@
 import { join } from "node:path";
-import type { Project } from "../core/project";
+import type { Look, Project } from "../core/project";
+import { config } from "./workspace";
 import { runRaw } from "./run";
 
 /** Chemin pour un filtre ffmpeg (échappe ce qui casserait la syntaxe). */
@@ -10,8 +11,8 @@ const filterPath = (p: string) => `'${p.replace(/\\/g, "/").replace(/'/g, "\\'")
  * vibrance douce, contraste léger, look (LUT), débruitage léger, netteté modérée.
  * Pas de correction fixe de la peau : elle dépend de la lumière de chaque vidéo.
  */
-function videoChain(p: Project, repoRoot: string, wb: [number, number, number]): string {
-  const look = p.settings.look === "naturel" ? [] : [`lut3d=file=${filterPath(join(repoRoot, "luts", `${p.settings.look}.cube`))}`];
+function videoChain(name: Look, repoRoot: string, wb: [number, number, number]): string {
+  const look = name === "naturel" ? [] : [`lut3d=file=${filterPath(join(repoRoot, "luts", `${name}.cube`))}`];
   return [
     `colorchannelmixer=rr=${wb[0].toFixed(3)}:gg=${wb[1].toFixed(3)}:bb=${wb[2].toFixed(3)}`,
     "colorlevels=rimin=0.05:gimin=0.05:bimin=0.05:rimax=0.99:gimax=0.99:bimax=0.99",
@@ -59,5 +60,6 @@ export interface Finish {
 }
 
 export async function finishFilters(p: Project, repoRoot: string): Promise<Finish> {
-  return { video: videoChain(p, repoRoot, await whiteBalance(p.source)), audio: audioChain(repoRoot) };
+  // Le look est un réglage de l'app, le même pour toutes les vidéos.
+  return { video: videoChain(config().look, repoRoot, await whiteBalance(p.source)), audio: audioChain(repoRoot) };
 }

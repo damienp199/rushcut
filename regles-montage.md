@@ -4,13 +4,7 @@ Ce que Claude applique quand il monte une vidéo face caméra en français. Les 
 
 ## Coupes
 
-On coupe selon la densité choisie pour la vidéo.
-
-- **Fidèle** : seulement la forme (faux-départ, tic, prise ratée). On ne touche pas au fond.
-- **Équilibrée** : la forme, et on resserre le discours : idée dite deux fois (répétition, garder la meilleure formulation), reformulation qui n'apporte rien (reformulation), transition creuse type « donc voilà », « du coup pour revenir à ça » (transition). Les digressions et les exemples restent.
-- **Serrée** : la forme, et tout ce qui n'ajoute pas de sens : répétition, reformulation, transition, digression qui ne sert pas le propos (digression), exemple redondant quand un autre dit la même chose (exemple), phrase sans apport (superflu). Le message doit rester entier, juste plus dense.
-
-Avec une durée cible : couper par ordre d'importance (le moins utile d'abord) jusqu'à l'approcher, sans sacrifier le message.
+On coupe la forme (faux-départ, tic, prise ratée), et on resserre le discours : idée dite deux fois (répétition, garder la meilleure formulation), reformulation qui n'apporte rien (reformulation), transition creuse type « donc voilà », « du coup pour revenir à ça » (transition). Les digressions et les exemples restent : pour aller plus loin, l'utilisateur le demande dans le chat.
 
 Toujours :
 

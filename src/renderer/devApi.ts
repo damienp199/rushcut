@@ -4,13 +4,14 @@
  */
 import type { RushcutApi } from "../main/api";
 import type { ProjectStatus } from "../engine/pipeline";
-import { parseProject, type Project } from "../core/project";
+import { parseProject, type Look, type Project } from "../core/project";
 import { FPS } from "../core/style";
 import { montageKey, segments } from "../core/timeline";
 
 if (!("rushcut" in window)) {
   const fixture = fetch("/dev-fixture.json").then((r) => r.json()).then(parseProject);
   const noop = () => () => {};
+  let devConfig = { dossier: "~/Desktop/montage", inbox: "~/Desktop/montage/_inbox", look: "cinema" as const as Look };
   // États simulés : le projet d'exemple, une vidéo en préparation, un export qui avance.
   let projects: ProjectStatus[] = [];
   const listeners = new Set<(s: ProjectStatus[]) => void>();
@@ -38,8 +39,9 @@ if (!("rushcut" in window)) {
   const api: RushcutApi = {
     status: async () => (await ready, projects),
     onStatus: (cb) => (listeners.add(cb), () => listeners.delete(cb)),
-    folders: async () => ({ dossier: "~/Desktop/montage", inbox: "~/Desktop/montage/_inbox" }),
-    chooseFolder: async () => ({ dossier: "~/Desktop/montage", inbox: "~/Desktop/montage/_inbox" }),
+    config: async () => devConfig,
+    setLook: async (look) => (devConfig = { ...devConfig, look }),
+    chooseFolder: async () => devConfig,
     exportVideo: async (p: Project) => {
       projects = projects.map((x) => (x.source === p.source ? { ...x, task: task("export", 0) } : x));
       emit();
@@ -58,7 +60,6 @@ if (!("rushcut" in window)) {
     reveal: async () => {},
     openWorkspace: async () => {},
     montage: async (p: Project) => ({ key: montageKey(p.source, segments(p), FPS), url: "/montage.mp4" }),
-    autoEdit: async (p: Project) => p,
     // Mode développement : Claude n'est pas appelé ; une demande sur une sélection la met en mot clé.
     askClaude: async (_p: Project, _m: string, sel: [number, number] | null) => ({
       reply: "(mode développement)",

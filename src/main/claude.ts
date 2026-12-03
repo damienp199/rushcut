@@ -34,7 +34,7 @@ Opérations possibles (numéros de mots) :
 - {"op":"frontiere","mot":n,"bord":"debut|fin","ms":décalage}  (réglage fin, rare)
 - {"op":"corriger","de":n,"a":n,"texte":"texte corrigé"}  (transcription seulement, le son ne change pas)
 - {"op":"accroche","texte":"…"}
-Retire des phrases ou propositions entières, sauf faux départ ou tic. En cas de doute, demande plutôt que d'agir.
+Retire des phrases ou propositions entières, sauf faux départ ou tic. Pour une durée demandée (« condense en 1 min 30 »), retire par ordre d'importance, le moins utile d'abord, jusqu'à l'approcher sans sacrifier le message. En cas de doute, demande plutôt que d'agir.
 
 ${history.length ? `Échange précédent :\n${history.slice(-8).map((t) => `${t.role === "user" ? "Utilisateur" : "Toi"} : ${t.text}`).join("\n")}\n` : ""}Demande : ${message}
 

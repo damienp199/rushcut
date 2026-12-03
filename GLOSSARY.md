@@ -13,7 +13,7 @@ _Avoid_ : rush, original
 _Avoid_ : source améliorée
 
 **Look** :
-Rendu couleur choisi pour la vidéo.
+Rendu couleur appliqué à l'export, réglé une fois pour toutes les vidéos (cinéma par défaut).
 
 **Profil** :
 Format de sortie déduit de l'orientation de la vidéo brute : `short` (vertical) ou `long` (horizontal).
@@ -61,9 +61,6 @@ Les deux seuls gestes sur un passage, quelle que soit son origine.
 
 **Passe Claude** :
 Montage automatique complet par Claude ; remplace ses décisions précédentes, jamais celles de l'utilisateur.
-
-**Densité** :
-Intensité de la passe Claude : fidèle, équilibré ou serré.
 
 **Coupe de forme / de fond** :
 Coupe de Claude : défaut de parole (forme) ou discours resserré (fond).

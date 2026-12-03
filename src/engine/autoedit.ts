@@ -9,19 +9,15 @@ import { projectDir, saveProject, saveReference } from "./workspace";
 
 export type AutoEditResult = EditStats;
 
-const DENSITY = { fidele: "fidèle", equilibre: "équilibrée", serre: "serrée" };
-
 /** Les règles éditoriales vivent dans regles-montage.md ; ici, seulement la transcription et le format de réponse. */
 function prompt(p: Project, transcript: string, rules: string): string {
   const now = outputDuration(segments(p));
-  const target = p.settings.targetDuration > 0 ? p.settings.targetDuration : 0;
   return `Tu es monteur vidéo pour des ${p.profile === "short" ? "shorts Instagram verticaux" : "vidéos YouTube"} en français. Applique ces règles de montage :
 
 ${rules}
 
 ---
 
-Densité choisie : ${DENSITY[p.settings.density]}.${target ? ` Durée cible : environ ${target} s.` : ""}
 Après coupe des blancs, la vidéo dure ${Math.round(now)} s.
 
 Transcription mot à mot de la vidéo brute. Chaque mot est précédé de son numéro ; [pause P<n> Xs] indique un blanc après le mot n ; [t=…s] donne le temps ; « ~ » marque la parole retrouvée à la réécoute, « ≈(durée) » un passage inintelligible.
@@ -39,7 +35,7 @@ Réponds UNIQUEMENT avec un objet JSON, sans texte autour :
 - notes : une ou deux phrases sur ce que tu as fait.`;
 }
 
-/** Passe de montage par Claude : coupes (forme et fond selon la densité), sous-titres par le sens, mots-clés, pauses, accroche. */
+/** Passe de montage par Claude : coupes (forme et discours resserré), sous-titres par le sens, mots-clés, pauses, accroche. */
 export async function autoEdit(p: Project, repoRoot: string): Promise<AutoEditResult> {
   const rules = readFileSync(join(repoRoot, "regles-montage.md"), "utf8");
   const parts: string[] = [];

@@ -12,7 +12,8 @@ const listen =
 const api: RushcutApi = {
   status: () => ipcRenderer.invoke("status"),
   onStatus: listen("status"),
-  folders: () => ipcRenderer.invoke("folders"),
+  config: () => ipcRenderer.invoke("config"),
+  setLook: (look) => ipcRenderer.invoke("set-look", look),
   chooseFolder: (kind) => ipcRenderer.invoke("choose-folder", kind),
   mediaUrl: (path) => ipcRenderer.invoke("media-url", path),
   waveform: (source, from, to, n) => ipcRenderer.invoke("waveform", source, from, to, n),
@@ -23,7 +24,6 @@ const api: RushcutApi = {
   retryExport: (source) => ipcRenderer.invoke("retry-export", source),
   cancel: (source) => ipcRenderer.invoke("cancel", source),
   montage: (project) => ipcRenderer.invoke("montage", project),
-  autoEdit: (project) => ipcRenderer.invoke("auto-edit", project),
   reveal: (path) => ipcRenderer.invoke("reveal", path),
   openWorkspace: () => ipcRenderer.invoke("open-workspace"),
   askClaude: (project, message, sel, history) => ipcRenderer.invoke("ask-claude", project, message, sel, history),

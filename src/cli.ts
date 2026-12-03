@@ -7,7 +7,8 @@ import { recoverGaps } from "./engine/recover";
 import { measurePitchJumps } from "./engine/prosody";
 import { modelPath } from "./engine/config";
 import { refineWordBoundaries } from "./core/cuts";
-import { audioFile, findSource, folders, inboxVideos, listVideos, loadProject, loadReference, saveProject, setFolders, workDir } from "./engine/workspace";
+import { Look, LOOKS } from "./core/project";
+import { audioFile, findSource, config, inboxVideos, listVideos, loadProject, loadReference, saveProject, setConfig, workDir } from "./engine/workspace";
 import { exportProject, importAll, prepareProject, status } from "./engine/pipeline";
 import { cancelTask } from "./engine/tasks";
 import { corrections, summary } from "./core/learning";
@@ -21,7 +22,7 @@ import { corrections, summary } from "./core/learning";
  *   cancel <projet>        annule la tâche en cours (le _final précédent reste intact)
  *   status [--json]        état de chaque projet
  *   bilan                  ce que l'utilisateur a corrigé (calibrage)
- *   dossiers [--dossier <chemin>] [--inbox <chemin>]
+ *   reglages [--dossier <chemin>] [--inbox <chemin>] [--look <look>]
  */
 const repoRoot = join(import.meta.dirname, "..");
 const [command, arg] = process.argv.slice(2);
@@ -42,7 +43,7 @@ if (command === "import") {
   console.log(done.length ? `${done.length} projet(s) préparé(s)` : "Rien à importer");
 } else if (command === "status") {
   const all = status();
-  if (process.argv.includes("--json")) console.log(JSON.stringify({ ...folders(), attente: inboxVideos(), projets: all }, null, 2));
+  if (process.argv.includes("--json")) console.log(JSON.stringify({ ...config(), attente: inboxVideos(), projets: all }, null, 2));
   else {
     for (const f of inboxVideos()) console.log(`inbox        ${f}`);
     for (const p of all) {
@@ -52,9 +53,11 @@ if (command === "import") {
       console.log(`${p.name.padEnd(36)} ${what}${final}`);
     }
   }
-} else if (command === "dossiers") {
-  const f = flag("dossier") || flag("inbox") ? setFolders({ ...(flag("dossier") && { dossier: flag("dossier") }), ...(flag("inbox") && { inbox: flag("inbox") }) }) : folders();
-  console.log(`dossier ${f.dossier}\ninbox   ${f.inbox}`);
+} else if (command === "reglages") {
+  const set = Object.fromEntries(["dossier", "inbox", "look"].flatMap((k) => (flag(k) ? [[k, flag(k)]] : [])));
+  if (set.look && !Look.safeParse(set.look).success) throw new Error(`Look inconnu : ${set.look} (${LOOKS.join(", ")})`);
+  const c = Object.keys(set).length ? setConfig(set) : config();
+  console.log(`dossier ${c.dossier}\ninbox   ${c.inbox}\nlook    ${c.look}`);
 } else if (command === "prepare") {
   await prepareProject(source(), repoRoot);
   console.log("Prêt");

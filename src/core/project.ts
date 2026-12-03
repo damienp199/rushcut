@@ -68,15 +68,6 @@ export const Settings = z.object({
   wordsPerCaption: z.number().int().min(1).default(3),
   /** Normalisation du volume (LUFS). */
   loudness: z.number().default(-14),
-  /**
-   * Ce que Claude a le droit de couper : fidele = la forme (faux départs, tics) ; equilibre = + répétitions,
-   * reformulations, transitions creuses ; serre = + digressions, exemples redondants, tout ce qui n'ajoute rien.
-   */
-  density: z.enum(["fidele", "equilibre", "serre"]).default("equilibre"),
-  /** Durée cible en secondes (0 = aucune) : Claude coupe par ordre d'importance jusqu'à l'approcher. */
-  targetDuration: z.number().default(0),
-  /** Look couleur (luts/<look>.cube), appliqué après l'étalonnage automatique. */
-  look: Look.default("cinema"),
 });
 export type Settings = z.infer<typeof Settings>;
 

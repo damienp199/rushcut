@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Project } from "../core/project";
 import type { ProjectStatus } from "../engine/pipeline";
-import { Bar, Exports, FoldersSettings } from "./Activity";
+import { Bar, Exports, Settings } from "./Activity";
 import { Editor } from "./Editor";
 
 const api = window.rushcut;
@@ -48,7 +48,7 @@ export function App() {
             <span className="pl-16 font-semibold">Vidéos</span>
             <span className="flex items-center">
               <Exports projects={projects} since={SESSION} onOpen={open} />
-              <FoldersSettings />
+              <Settings />
             </span>
           </div>
           <div className="flex-1 overflow-y-auto px-2 pb-2">

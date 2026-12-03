@@ -20,7 +20,7 @@ App Electron de montage d'une vidéo face caméra : Claude monte, l'utilisateur 
 ## Outils
 
 - `pnpm dev:ui` : l'interface seule dans un navigateur (http://localhost:5199), simulée par `renderer/devApi.ts` à partir de `dev-public/` (hors git : `dev-fixture.json` = un projet.json, `montage.mp4` = une vidéo).
-- `pnpm -s rushcut <commande>` (`src/cli.ts`, skill `.claude/skills/rushcut`) : tout le pipeline sans l'app (import, prepare, auto, export, status, bilan, dossiers). `bilan` : ce que l'utilisateur a corrigé ; sert à régler le raccord et la passe Claude.
+- `pnpm -s rushcut <commande>` (`src/cli.ts`, skill `.claude/skills/rushcut`) : tout le pipeline sans l'app (import, prepare, auto, export, status, bilan, reglages). `bilan` : ce que l'utilisateur a corrigé ; sert à régler le raccord et la passe Claude.
 
 ## Pièges
 

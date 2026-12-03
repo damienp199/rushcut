@@ -1,14 +1,12 @@
-import { LOOKS, type Look, type Project } from "../core/project";
+import type { Project } from "../core/project";
 import type { ProjectStatus } from "../engine/pipeline";
 import { Bar } from "./Activity";
 
 const fmt = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
 type Update = (fn: (p: Project) => Project) => void;
 
-/** Réglages de toute la vidéo, sous l'aperçu : accroche, look. */
+/** Réglages de toute la vidéo, sous l'aperçu : accroche. */
 export function VideoSettings({ project, update }: { project: Project; update: Update }) {
-  const s = project.settings;
-  const set = <K extends keyof Project["settings"]>(k: K, v: Project["settings"][K]) => update((p) => ({ ...p, settings: { ...p.settings, [k]: v } }));
   return (
     <section aria-label="Vidéo" className="flex flex-col gap-2.5 border-t border-line pt-3.5">
       <label className="flex flex-col gap-1">
@@ -24,14 +22,6 @@ export function VideoSettings({ project, update }: { project: Project; update: U
           onKeyDown={(e) => e.stopPropagation()}
         />
       </label>
-      <div className="flex min-h-7 items-center gap-2">
-        <span className="flex-1 text-muted">Look</span>
-        <select className="field w-[120px]" aria-label="Look" title="Appliqué à l'export" value={s.look} onChange={(e) => set("look", e.target.value as Look)}>
-          {LOOKS.map((l) => (
-            <option key={l}>{l}</option>
-          ))}
-        </select>
-      </div>
     </section>
   );
 }

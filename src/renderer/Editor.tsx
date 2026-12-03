@@ -28,7 +28,7 @@ interface Props {
 }
 
 /**
- * L'écran de montage. À gauche, ce qui vaut pour toute la vidéo (aperçu, accroche, look, export ;
+ * L'écran de montage. À gauche, ce qui vaut pour toute la vidéo (aperçu, accroche, export ;
  * accroche, zoom, look) ; au centre le texte ; en bas la sélection côté audio (action, écoute, boucle,
  * frontières des mots) ; à droite la sélection côté texte (correction, sous-titres).
  */
