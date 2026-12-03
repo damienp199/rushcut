@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { autoBounds, keptBounds, moveFrontier } from "../core/bounds";
+import { autoBounds, closeSilence, cutSilence, frontierNeighbour, keptBounds, moveFrontier } from "../core/bounds";
 import type { Cut } from "../core/cutlist";
 import type { Project } from "../core/project";
 import { secs } from "./Document";
@@ -44,6 +44,8 @@ const Icon = ({ d, size = 15 }: { d: string[]; size?: number }) => (
 const UNDO = ["M3 12a9 9 0 1 0 3-6.7L3 8", "M3 3v5h5"];
 const LOOP = ["m17 2 4 4-4 4", "M3 11v-1a4 4 0 0 1 4-4h14", "m7 22-4-4 4-4", "M21 13v1a4 4 0 0 1-4 4H3"];
 
+const UNFOLD = ["M16 12h6", "M8 12H2", "M12 2v2", "M12 8v2", "M12 14v2", "M12 20v2", "m19 15 3-3-3-3", "m5 9-3 3 3 3"];
+const FOLD = ["M2 12h6", "M22 12h-6", "M12 2v2", "M12 8v2", "M12 14v2", "M12 20v2", "m19 9-3 3 3 3", "m5 15 3-3-3-3"];
 const fmtMs = (v: number) => (v === 0 ? "±0 ms" : `${v > 0 ? "+" : "−"}${Math.abs(Math.round(v))} ms`);
 
 /**
@@ -62,8 +64,16 @@ export function Cadrage(props: Props) {
   // Frontières éditables : celles des mots gardés de la sélection, ou celles qui bordent le passage retiré.
   const cursors: Cursor[] = [];
   const keptSel = sel ? Array.from({ length: sel[1] - sel[0] + 1 }, (_, k) => sel[0] + k).filter((i) => !words[i]!.cut) : [];
-  if (keptSel.length) for (const i of keptSel) cursors.push({ word: i, edge: "start" }, { word: i, edge: "end" });
-  else if (cut) {
+  if (keptSel.length) {
+    for (const i of keptSel) cursors.push({ word: i, edge: "start" }, { word: i, edge: "end" });
+    // Un silence coupé au bord de la sélection a deux poignées : on montre aussi celle du mot voisin.
+    const first = keptSel[0]!;
+    const last = keptSel[keptSel.length - 1]!;
+    const before = frontierNeighbour(project, first, "start", bounds);
+    const after = frontierNeighbour(project, last, "end", bounds);
+    if (before.j >= 0 && !before.shared && before.j === first - 1) cursors.unshift({ word: before.j, edge: "end" });
+    if (after.j >= 0 && !after.shared && after.j === last + 1) cursors.push({ word: after.j, edge: "start" });
+  } else if (cut) {
     if (cut.left >= 0) cursors.push({ word: cut.left, edge: "end" });
     if (cut.right < n) cursors.push({ word: cut.right, edge: "start" });
   }
@@ -239,6 +249,26 @@ export function Cadrage(props: Props) {
             </div>
           );
         })}
+        {(() => {
+          const c = cursors[Math.min(active, cursors.length - 1)];
+          if (!c) return null;
+          const nb = frontierNeighbour(project, c.word, c.edge, bounds);
+          if (nb.j < 0) return null;
+          const canClose = !nb.shared && Math.abs(nb.j - c.word) === 1;
+          if (!nb.shared && !canClose) return null;
+          return (
+            <button
+              className="absolute top-[112px] z-20 flex h-6 w-7 -translate-x-1/2 items-center justify-center rounded-md border border-dashed border-faint bg-bg text-muted hover:border-accent hover:text-accent"
+              style={{ left: pct(at(c)) }}
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={() => update((p) => ((nb.shared ? cutSilence(p, c.word, c.edge) : closeSilence(p, c.word, c.edge)), p))}
+              aria-label={nb.shared ? "Couper un silence ici" : "Refermer le silence"}
+              title={nb.shared ? "Couper un silence ici" : "Refermer le silence"}
+            >
+              <Icon d={nb.shared ? UNFOLD : FOLD} size={14} />
+            </button>
+          );
+        })()}
         {props.time >= from && props.time <= to && (
           <div className="pointer-events-none absolute top-0 bottom-0 z-[15] w-[2px] -translate-x-1/2 bg-ink" style={{ left: pct(props.time) }} />
         )}

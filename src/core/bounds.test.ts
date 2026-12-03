@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { autoBounds, cursorRange, keptBounds, moveFrontier } from "./bounds";
+import { autoBounds, closeSilence, cursorRange, cutSilence, keptBounds, moveFrontier } from "./bounds";
 import { parseProject } from "./project";
 
 const project = () =>
@@ -63,6 +63,21 @@ describe("frontière partagée", () => {
     moveFrontier(p, 2, "start", 0.5); // au-delà du début de « pouvoir » : arrêté juste après lui
     b = keptBounds(p);
     expect(b[2]!.start).toBeCloseTo(b[1]!.start + 0.04);
+  });
+});
+
+describe("silences coupés", () => {
+  it("coupe un silence à une frontière partagée, puis le referme", () => {
+    const p = project();
+    // « pouvoir » | « automatiser. » se touchent à 1,65 s.
+    expect(cutSilence(p, 2, "start")).toBe(true);
+    let b = keptBounds(p);
+    expect(b[1]!.end).toBeCloseTo(1.6);
+    expect(b[2]!.start).toBeCloseTo(1.7);
+    expect(cutSilence(p, 2, "start")).toBe(false); // déjà coupé
+    expect(closeSilence(p, 2, "start")).toBe(true);
+    b = keptBounds(p);
+    expect(b[1]!.end).toBeCloseTo(b[2]!.start);
   });
 });
 

@@ -155,3 +155,46 @@ export function moveFrontier(p: Project, i: number, edge: "start" | "end", t: nu
   if (edge === "start") w[i]!.startOffset = Math.round((x - auto[i]!.start) * 1000);
   else w[i]!.endOffset = Math.round((x - auto[i]!.end) * 1000);
 }
+
+/** Largeur d'un silence coupé à une frontière (s). */
+export const NEW_SILENCE = 0.1;
+
+/** Mot gardé voisin d'une frontière, et si les deux se touchent (frontière partagée). */
+export function frontierNeighbour(p: Project, i: number, edge: "start" | "end", kb: Bounds[] = keptBounds(p)): { j: number; shared: boolean } {
+  const j = edge === "start" ? prevKept(p, i) : nextKept(p, i);
+  if (j < 0) return { j, shared: false };
+  const gap = edge === "start" ? kb[i]!.start - kb[j]!.end : kb[j]!.start - kb[i]!.end;
+  return { j, shared: Math.abs(gap) < 0.002 };
+}
+
+/**
+ * Coupe un silence à une frontière partagée : la piste est coupée sur NEW_SILENCE autour de la frontière, qui
+ * devient deux poignées (fin du mot d'avant, début du mot d'après). La vidéo raccourcit d'autant.
+ */
+export function cutSilence(p: Project, i: number, edge: "start" | "end"): boolean {
+  const kb = keptBounds(p);
+  const { j, shared } = frontierNeighbour(p, i, edge, kb);
+  if (!shared) return false;
+  const [a, b] = edge === "start" ? [j, i] : [i, j];
+  const x = kb[a]!.end;
+  const auto = autoBounds(p);
+  const end = Math.max(kb[a]!.start + MIN_WORD, x - NEW_SILENCE / 2);
+  const start = Math.min(kb[b]!.end - MIN_WORD, x + NEW_SILENCE / 2);
+  p.words[a]!.endOffset = Math.round((end - auto[a]!.end) * 1000);
+  p.words[b]!.startOffset = Math.round((start - auto[b]!.start) * 1000);
+  return true;
+}
+
+/** Referme le silence coupé entre deux mots voisins : la piste revient en entier, les deux poignées se rejoignent. */
+export function closeSilence(p: Project, i: number, edge: "start" | "end"): boolean {
+  const kb = keptBounds(p);
+  const { j, shared } = frontierNeighbour(p, i, edge, kb);
+  const [a, b] = edge === "start" ? [j, i] : [i, j];
+  if (j < 0 || shared || b !== a + 1) return false;
+  delete p.words[a]!.hold;
+  const auto = autoBounds(p);
+  const x = (kb[a]!.end + kb[b]!.start) / 2;
+  p.words[a]!.endOffset = Math.round((x - auto[a]!.end) * 1000);
+  p.words[b]!.startOffset = Math.round((x - auto[b]!.start) * 1000);
+  return true;
+}
