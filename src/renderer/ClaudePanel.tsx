@@ -23,7 +23,7 @@ const Icon = ({ d }: { d: string[] }) => (
 /**
  * Colonne de droite : le chat avec Claude. Il voit le montage en briques et la sélection, et répond par des
  * opérations (core/operations.ts) que l'app applique comme un geste de l'utilisateur : annulables avec ⌘Z.
- * En haut : la densité et la relance de la passe complète.
+ * En haut : la relance de la passe complète.
  */
 export function ClaudePanel({ project, sel, update, onEdited }: Props) {
   const [history, setHistory] = useState<ChatTurn[]>([]);
@@ -70,20 +70,6 @@ export function ClaudePanel({ project, sel, update, onEdited }: Props) {
     <aside aria-label="Claude" className="flex w-[320px] shrink-0 flex-col border-l border-line bg-sunken">
       <div className="flex items-center gap-2 border-b border-line px-4 py-2.5">
         <span className="flex-1 font-semibold">Claude</span>
-        <select
-          className="field w-[110px]"
-          aria-label="Densité"
-          title="Densité"
-          value={project.settings.density}
-          onChange={(e) => {
-            const density = e.target.value as Project["settings"]["density"];
-            update((p) => ({ ...p, settings: { ...p.settings, density } }));
-          }}
-        >
-          <option value="fidele">fidèle</option>
-          <option value="equilibre">équilibré</option>
-          <option value="serre">serré</option>
-        </select>
         <button className="btn btn-icon" disabled={busy} aria-label="Relancer Claude" title="Relancer Claude sur toute la vidéo" onClick={rerun}>
           <Icon d={["M21 12a9 9 0 1 1-3-6.7L21 8", "M21 3v5h-5"]} />
         </button>
