@@ -30,7 +30,7 @@ export function StylePanel({ project, update, enhancing }: { project: Project; u
     <div className="min-h-0 flex-1 overflow-y-auto px-8 py-6">
       <div className="mx-auto max-w-[700px]">
         <h1 className="m-0 mb-1 text-[21px] font-semibold">Style</h1>
-        <p className="m-0 mb-4 text-[15px] text-muted">L'apparence de la vidéo. Les coupes ne changent pas.</p>
+        <p className="m-0 mb-4 text-[15px] text-muted">L'apparence de la vidéo. Le montage ne change pas.</p>
         <Row label="Accroche" hint="Texte en haut de l'écran pendant les premières secondes">
           <input
             className="field w-72"
@@ -54,7 +54,7 @@ export function StylePanel({ project, update, enhancing }: { project: Project; u
             </select>
           </Row>
         )}
-        <Row label="Zoom alterné" hint="Recadrage aux coupes pour masquer les sauts d'image">
+        <Row label="Zoom alterné" hint="Recadrage aux raccords pour masquer les sauts d'image">
           <Switch on={s.zoom} label="Zoom alterné" onChange={(v) => set("zoom", v)} />
         </Row>
         <Row label="Look" hint={enhancing ? `Application du look « ${s.look} »… (environ 1 min)` : "Couleurs, appliquées après l'étalonnage automatique"}>
@@ -103,7 +103,7 @@ export function ExportPanel(props: {
             <button className="btn self-start" onClick={() => api.reveal(render.output!)}>
               Afficher dans le Finder
             </button>
-            {render.issues && render.issues.length === 0 && <span className="text-muted">Vérifié : aucune coupe suspecte.</span>}
+            {render.issues && render.issues.length === 0 && <span className="text-muted">Vérifié : aucun raccord suspect.</span>}
           </div>
         )}
         {render?.issues && render.issues.length > 0 && (
@@ -145,7 +145,7 @@ export function ClaudeBar({ project, update, onEdited }: { project: Project; upd
     setBusy("Claude repasse sur toute la vidéo…");
     try {
       onEdited(await api.autoEdit(project));
-      setLast("Passe terminée. Tes coupes validées et manuelles sont gardées.");
+      setLast("Passe terminée. Ce que tu as validé ou retiré à la main est gardé.");
     } catch (e) {
       setLast(`Erreur : ${String(e)}`);
     } finally {
@@ -159,7 +159,7 @@ export function ClaudeBar({ project, update, onEdited }: { project: Project; upd
       <div className="flex flex-wrap items-center gap-2">
         <input
           className="field min-w-[240px] flex-1"
-          placeholder="Demander à Claude : « coupe le passage sur… », « accroche plus courte »"
+          placeholder="Demander à Claude : « retire le passage sur… », « accroche plus courte »"
           value={input}
           disabled={!!busy}
           onChange={(e) => setInput(e.target.value)}
@@ -192,13 +192,13 @@ export function ClaudeBar({ project, update, onEdited }: { project: Project; upd
 export function Minimap({ duration, cuts, time, selected, onSelect }: { duration: number; cuts: Cut[]; time: number; selected: string | null; onSelect(key: string): void }) {
   const pct = (t: number) => `${((t / duration) * 100).toFixed(3)}%`;
   return (
-    <div aria-label="Vue d'ensemble des coupes" className="relative mx-4 mb-3 h-7 shrink-0 overflow-hidden rounded-[4px] border border-line bg-sunken">
+    <div aria-label="Vue d'ensemble des passages retirés" className="relative mx-4 mb-3 h-7 shrink-0 overflow-hidden rounded-[4px] border border-line bg-sunken">
       {cuts
         .filter((c) => c.active)
         .map((c) => (
           <button
             key={c.key}
-            aria-label={`Coupe à ${fmt(c.start)}`}
+            aria-label={`Passage retiré à ${fmt(c.start)}`}
             onClick={() => onSelect(c.key)}
             className="absolute top-1.5 bottom-1.5 min-w-[2px] cursor-pointer rounded-[1px] border-0 p-0"
             style={{

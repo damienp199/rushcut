@@ -32,6 +32,7 @@ export function Editor({ initial, title, listOpen, onToggleList, onRendered }: P
   const [time, setTime] = useState(0);
   const [mode, setMode] = useState<Mode>("montage");
   const [selected, setSelected] = useState<string | null>(null);
+  const [sel, setSel] = useState<[number, number] | null>(null);
   const [filter, setFilter] = useState<CutFilter>("all");
   const [showDeleted, setShowDeleted] = useState(false);
   const [render, setRender] = useState<{ progress: number; output?: string; issues?: Issue[]; error?: string } | null>(null);
@@ -39,10 +40,17 @@ export function Editor({ initial, title, listOpen, onToggleList, onRendered }: P
   const future = useRef<Project[]>([]);
   const preview = useRef<PreviewHandle>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const selRef = useRef<[number, number] | null>(null);
+  const wordCount = useRef(0);
 
   const segs = useMemo(() => segments(project), [project]);
   const cuts = useMemo(() => cutList(project), [project]);
-  const cut = cuts.find((c) => c.key === selected) ?? null;
+  // Coupe montrée dans l'inspecteur : celle cliquée, sinon celle qui contient la sélection de texte.
+  selRef.current = sel;
+  wordCount.current = project.words.length;
+  const cut =
+    cuts.find((c) => c.key === selected) ??
+    (sel ? (cuts.find((c) => c.words && sel[0] >= c.words[0] && sel[1] <= c.words[1]) ?? null) : null);
   const media = playbackSource(project);
 
   // Montage continu : regénéré (~10 s) quand les coupes changent ; l'aperçu le lit d'un trait.
@@ -133,6 +141,42 @@ export function Editor({ initial, title, listOpen, onToggleList, onRendered }: P
         e.preventDefault();
         preview.current?.toggle();
       }
+      // ⌫ / Suppr coupe toujours la sélection (jamais l'inverse) ; on remet avec « Remettre » ou ⌘Z.
+      if ((e.key === "Backspace" || e.key === "Delete") && selRef.current) {
+        e.preventDefault();
+        const [a, b] = selRef.current;
+        update((p) => {
+          for (const w of p.words.slice(a, b + 1)) {
+            if (w.cut) continue;
+            w.cut = true;
+            delete w.cutType;
+            delete w.cutReason;
+            w.accepted = false;
+          }
+          return p;
+        });
+      }
+      // ← → : sélection mot par mot ; Maj : étendre.
+      if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && selRef.current) {
+        e.preventDefault();
+        const n = wordCount.current;
+        const [a, b] = selRef.current;
+        const right = e.key === "ArrowRight";
+        const next: [number, number] = e.shiftKey
+          ? right
+            ? [a, Math.min(n - 1, b + 1)]
+            : [Math.max(0, a - 1), b]
+          : right
+            ? [Math.min(n - 1, b + 1), Math.min(n - 1, b + 1)]
+            : [Math.max(0, a - 1), Math.max(0, a - 1)];
+        setSel(next);
+        setSelected(null);
+        document.querySelector(`[data-word="${right ? next[1] : next[0]}"]`)?.scrollIntoView({ block: "nearest" });
+      }
+      if (e.key === "Escape") {
+        setSel(null);
+        setSelected(null);
+      }
       if (e.key === "z" && e.metaKey) {
         e.preventDefault();
         if (e.shiftKey) redo();
@@ -141,7 +185,7 @@ export function Editor({ initial, title, listOpen, onToggleList, onRendered }: P
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [undo, redo]);
+  }, [undo, redo, update]);
 
   const onAdjust = (field: "start" | "end", ms: number) => {
     if (!cut) return;
@@ -159,7 +203,18 @@ export function Editor({ initial, title, listOpen, onToggleList, onRendered }: P
   const selectCut = (k: string) => {
     setSelected(k);
     const c = cuts.find((x) => x.key === k);
+    setSel(c?.words ?? null);
     if (c) preview.current?.seek(Math.max(0, c.baseStart - 1));
+  };
+  const selectWords = (s: [number, number] | null) => {
+    setSel(s);
+    setSelected(null);
+  };
+  const listenSelection = () => {
+    if (!sel) return;
+    const w = project.words;
+    if (w.slice(sel[0], sel[1] + 1).every((x) => x.cut)) return listen();
+    preview.current?.playRange(toOutput(segs, w[sel[0]]!.start), toOutput(segs, w[sel[1]]!.end) + 0.2);
   };
 
   const doRender = async () => {
@@ -234,9 +289,9 @@ export function Editor({ initial, title, listOpen, onToggleList, onRendered }: P
             <span>{fmt(toOutput(segs, time))}</span>
             <span className="text-muted">/ {fmt(total)}</span>
           </div>
-          {!montageUrl && <p className="m-0 text-xs text-muted">{assembling ? "Assemblage de l'aperçu fluide…" : "Aperçu provisoire, le temps d'assembler les coupes."}</p>}
+          {!montageUrl && <p className="m-0 text-xs text-muted">{assembling ? "Assemblage de l'aperçu fluide…" : "Aperçu provisoire, le temps d'assembler le montage."}</p>}
           {enhancing && <p className="m-0 text-xs text-muted">Application du look « {project.settings.look} »… (environ 1 min)</p>}
-          <p className="m-0 text-xs text-muted">Espace : lecture · choisir une coupe place la lecture juste avant.</p>
+          <p className="m-0 text-xs text-muted">Espace : lecture · choisir un passage retiré place la lecture juste avant.</p>
         </section>
 
         {/* Centre */}
@@ -244,7 +299,7 @@ export function Editor({ initial, title, listOpen, onToggleList, onRendered }: P
           {mode === "montage" && (
             <>
               <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2">
-                <div role="group" aria-label="Filtrer les coupes" className="flex gap-0.5">
+                <div role="group" aria-label="Filtrer les passages retirés" className="flex gap-0.5">
                   {([
                     ["all", `Toutes · ${counts.all}`],
                     ["claude", `Claude · ${counts.claude}`],
@@ -256,8 +311,8 @@ export function Editor({ initial, title, listOpen, onToggleList, onRendered }: P
                   ))}
                 </div>
                 <label className="ml-auto flex items-center gap-2 text-muted">
-                  Afficher le texte coupé
-                  <button className="switch" role="switch" aria-checked={showDeleted} aria-label="Afficher le texte coupé" onClick={() => setShowDeleted((v) => !v)} />
+                  Afficher le texte retiré
+                  <button className="switch" role="switch" aria-checked={showDeleted} aria-label="Afficher le texte retiré" onClick={() => setShowDeleted((v) => !v)} />
                 </label>
                 <button className="btn" disabled={suggestions.length === 0} onClick={acceptAll}>
                   Accepter les suggestions{suggestions.length ? ` · ${suggestions.length}` : ""}
@@ -271,7 +326,8 @@ export function Editor({ initial, title, listOpen, onToggleList, onRendered }: P
                 filter={filter}
                 showDeleted={showDeleted}
                 onSelectCut={selectCut}
-                update={update}
+                sel={sel}
+                onSel={selectWords}
                 seek={(t) => preview.current?.seek(t)}
               />
               {cut && <Raccord source={project.source} cut={cut} onAdjust={onAdjust} />}
@@ -285,7 +341,18 @@ export function Editor({ initial, title, listOpen, onToggleList, onRendered }: P
           {mode === "export" && <ExportPanel duration={total} render={render} onRender={doRender} onSeek={(t) => preview.current?.seek(t)} />}
         </div>
 
-        {mode === "montage" && <Inspector cut={cut} update={update} onListen={listen} onAdjust={onAdjust} />}
+        {mode === "montage" && (
+          <Inspector
+            project={project}
+            sel={sel}
+            cut={cut}
+            update={update}
+            onListen={listen}
+            onListenSelection={listenSelection}
+            onAdjust={onAdjust}
+            onCutSelection={() => setSelected(null)}
+          />
+        )}
       </div>
     </div>
   );

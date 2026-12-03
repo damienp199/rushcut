@@ -131,3 +131,45 @@ export function cutSummary(p: Project): string {
   const parts = [...counts].map(([t, c]) => `${c} ${t}${c > 1 && !t.endsWith("s") ? "s" : ""}`);
   return `−${Math.round(total)} s : ${parts.join(", ")}`;
 }
+
+/**
+ * Corrige le texte des mots a..b (inclus) sans toucher au son : le nouveau texte est redécoupé en mots,
+ * répartis sur la même durée au prorata de leur longueur. Les marques de coupe et de sous-titre du premier
+ * mot sont gardées ; les réglages de coupe (project.adjust) des mots suivants suivent le décalage d'indices.
+ */
+export function correctText(p: Project, a: number, b: number, text: string): void {
+  const old = p.words.slice(a, b + 1);
+  const first = old[0];
+  const last = old[old.length - 1];
+  if (!first || !last) return;
+  const tokens = text.trim().split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) return;
+  const total = tokens.reduce((n, t) => n + t.length + 1, 0);
+  const span = last.end - first.start;
+  let cursor = first.start;
+  const fresh = tokens.map((t, k) => {
+    const len = ((t.length + 1) / total) * span;
+    const w = {
+      ...first,
+      text: ` ${t}`,
+      start: cursor,
+      end: k === tokens.length - 1 ? last.end : cursor + len,
+      breakAfter: k === tokens.length - 1 ? last.breakAfter : false,
+      emphasis: old[Math.min(k, old.length - 1)]!.emphasis,
+    };
+    cursor += len;
+    return w;
+  });
+  p.words.splice(a, old.length, ...fresh);
+
+  const delta = fresh.length - old.length;
+  if (delta !== 0) {
+    const adjust: Project["adjust"] = {};
+    for (const [key, v] of Object.entries(p.adjust)) {
+      const m = key.match(/^w(\d+)$/);
+      const i = m ? Number(m[1]) : -1;
+      adjust[m && i > b ? `w${i + delta}` : key] = v;
+    }
+    p.adjust = adjust;
+  }
+}

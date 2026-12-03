@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyEdit, cutGroups, cutSummary } from "./editing";
+import { applyEdit, correctText, cutGroups, cutSummary } from "./editing";
 import { parseProject } from "./project";
 
 const project = () =>
@@ -39,5 +39,40 @@ describe("passe de montage Claude", () => {
     const p = project();
     applyEdit(p, { cuts: [[1, 1], [5, 2], [8, 99]] });
     expect(p.words.filter((w) => w.cut).length).toBe(1);
+  });
+});
+
+describe("correction du texte", () => {
+  const proj = () =>
+    parseProject({
+      version: 1,
+      source: "/x.mp4",
+      duration: 10,
+      width: 720,
+      height: 1280,
+      words: [
+        { text: " il", start: 0, end: 1 },
+        { text: " flot", start: 1, end: 2 },
+        { text: " vient", start: 2, end: 3 },
+        { text: " vite", start: 3, end: 4, cut: true },
+      ],
+      silences: [],
+      adjust: { w3: { start: 10, end: 0 } },
+    });
+
+  it("remplace mot pour mot sans changer les temps", () => {
+    const p = proj();
+    correctText(p, 1, 1, "flow");
+    expect(p.words.map((w) => w.text)).toEqual([" il", " flow", " vient", " vite"]);
+    expect([p.words[1]!.start, p.words[1]!.end]).toEqual([1, 2]);
+  });
+
+  it("redécoupe plusieurs mots sur la même durée et décale les réglages suivants", () => {
+    const p = proj();
+    correctText(p, 1, 2, "flow arrive ensuite");
+    expect(p.words.map((w) => w.text.trim())).toEqual(["il", "flow", "arrive", "ensuite", "vite"]);
+    expect(p.words[1]!.start).toBe(1);
+    expect(p.words[3]!.end).toBe(3);
+    expect(Object.keys(p.adjust)).toEqual(["w4"]);
   });
 });

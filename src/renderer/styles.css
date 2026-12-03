@@ -109,6 +109,9 @@ body {
 .field { font: inherit; color: var(--text); background: var(--bg-raised); border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; }
 .field::placeholder { color: var(--text-faint); }
 
+/* Sélection de texte : une boîte d'accent autour des mots sélectionnés, qui suit les retours à la ligne. */
+.selbox { border: 1.5px solid var(--accent); background: var(--accent-soft); border-radius: 6px; padding: 2px 4px; margin: 0 -1px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+
 /* Marqueurs de coupe dans le document */
 .chip { font: inherit; font-size: 12px; font-weight: 500; display: inline-flex; align-items: center; gap: 4px; padding: 0 6px; margin: 0 2px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg-sunken); color: var(--text-muted); cursor: pointer; vertical-align: 2px; line-height: 20px; max-width: 100%; }
 .chip:hover { background: var(--hover); color: var(--text); }

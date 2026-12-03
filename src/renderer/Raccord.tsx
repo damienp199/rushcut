@@ -117,10 +117,10 @@ export function Raccord({ source, cut, onAdjust }: Props) {
             {handle("end", b, "début de B")}
           </>
         )}
-        {!cut.active && <div className="absolute inset-0 flex items-center justify-center text-muted">Blanc gardé : rien n'est coupé ici</div>}
+        {!cut.active && <div className="absolute inset-0 flex items-center justify-center text-muted">Blanc gardé : rien n'est retiré ici</div>}
       </div>
       <div className="flex justify-between text-[11px] text-muted tabular-nums" aria-hidden="true">
-        <span>−1,5 s</span><span>−1,0</span><span>−0,5</span><span>coupe</span><span>+0,5</span><span>+1,0</span><span>+1,5 s</span>
+        <span>−1,5 s</span><span>−1,0</span><span>−0,5</span><span>raccord</span><span>+0,5</span><span>+1,0</span><span>+1,5 s</span>
       </div>
     </section>
   );

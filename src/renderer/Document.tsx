@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef } from "react";
 import type { Cut } from "../core/cutlist";
 import type { Project } from "../core/project";
 
@@ -12,7 +12,9 @@ interface Props {
   filter: CutFilter;
   showDeleted: boolean;
   onSelectCut(key: string): void;
-  update(fn: (p: Project) => Project): void;
+  /** Mots sélectionnés (inclus), l'inspecteur les édite. */
+  sel: [number, number] | null;
+  onSel(sel: [number, number] | null): void;
   seek(t: number): void;
 }
 
@@ -20,7 +22,7 @@ const KIND_LABEL: Record<string, string> = {
   pause: "blanc",
   "faux-départ": "faux départ",
   "prise ratée": "prise ratée",
-  manuel: "manuelle",
+  manuel: "retiré à la main",
 };
 export const kindLabel = (k: string) => KIND_LABEL[k] ?? k;
 export const secs = (v: number) => `${v.toFixed(v < 10 ? 2 : 1).replace(".", ",")} s`;
@@ -28,12 +30,17 @@ export const secs = (v: number) => `${v.toFixed(v < 10 ? 2 : 1).replace(".", ","
 /**
  * Le document : la transcription, où chaque coupe est un marqueur compact (« ✂ tic · 0,35 s ») qu'on
  * sélectionne pour la régler. Le texte coupé reste consultable (interrupteur « Afficher le texte coupé »).
- * Mots : clic = aller au mot ; Maj+clic = sélectionner ; Suppr = couper ; double-clic = corriger ;
- * ⌥+clic = fin de sous-titre.
+ * Mots : glisser = sélectionner (l'inspecteur à droite édite la sélection) ; clic = aller au mot ;
+ * Maj+clic = étendre la sélection.
  */
-export function Document({ project, cuts, time, selected, filter, showDeleted, onSelectCut, update, seek }: Props) {
-  const [sel, setSel] = useState<[number, number] | null>(null);
-  const [editing, setEditing] = useState<number | null>(null);
+export function Document({ project, cuts, time, selected, filter, showDeleted, onSelectCut, sel, onSel, seek }: Props) {
+  // Sélection au glissé : ancre au mousedown, extension au survol tant que le bouton est enfoncé.
+  const drag = useRef<{ anchor: number; moved: boolean } | null>(null);
+  useEffect(() => {
+    const up = () => (drag.current = null);
+    window.addEventListener("mouseup", up);
+    return () => window.removeEventListener("mouseup", up);
+  }, []);
   const activeRef = useRef<HTMLSpanElement>(null);
   const box = useRef<HTMLDivElement>(null);
 
@@ -77,35 +84,11 @@ export function Document({ project, cuts, time, selected, filter, showDeleted, o
     if (r.top < bb.top + 40 || r.bottom > bb.bottom - 40) el.scrollIntoView({ block: "center", behavior: "smooth" });
   }, [activeWord]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement;
-      if (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || !sel) return;
-      if (e.key === "Backspace" || e.key === "Delete") {
-        e.preventDefault();
-        const [a, b] = sel;
-        update((p) => {
-          const range = p.words.slice(a, b + 1);
-          const cut = !range.every((w) => w.cut);
-          range.forEach((w) => {
-            w.cut = cut;
-            delete w.cutType;
-            delete w.cutReason;
-          });
-          return p;
-        });
-        setSel(null);
-      }
-      if (e.key === "Escape") setSel(null);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [sel, update]);
 
   return (
     <div ref={box} className="min-h-0 flex-1 overflow-y-auto px-8 py-6">
-      <div className="mx-auto max-w-[700px] select-text text-[17px] leading-[2.1]">
-        {items.map((it) => {
+      <div className="mx-auto max-w-[700px] select-none text-[17px] leading-[2.1]">
+        {groupSelection(items.map((it) => {
           if (it.type === "cut") {
             const c = it.cut;
             if (!visible(c)) return null;
@@ -136,29 +119,8 @@ export function Document({ project, cuts, time, selected, filter, showDeleted, o
           }
           const i = it.i;
           const w = project.words[i]!;
-          if (editing === i) {
-            return (
-              <input
-                key={`t${i}`}
-                autoFocus
-                defaultValue={w.text.trim()}
-                className="field mx-0.5 w-32"
-                onBlur={() => setEditing(null)}
-                onKeyDown={(e) => {
-                  if (e.key === "Escape") setEditing(null);
-                  if (e.key === "Enter") {
-                    const text = " " + e.currentTarget.value.trim();
-                    update((p) => {
-                      p.words[i]!.text = text;
-                      return p;
-                    });
-                    setEditing(null);
-                  }
-                }}
-              />
-            );
-          }
           const inSel = sel !== null && i >= sel[0] && i <= sel[1];
+          const lastInSel = inSel && i === sel![1];
           // Mot coupé affiché : barré, bleu-vert si c'est une suggestion de Claude, fond léger si sa coupe est sélectionnée.
           const cutCls = it.cut
             ? `line-through ${it.cut.suggested ? "text-info" : "text-muted"} ${selected === it.cut.key ? "bg-accent-soft" : ""}`
@@ -168,33 +130,68 @@ export function Document({ project, cuts, time, selected, filter, showDeleted, o
             <Fragment key={`t${i}`}>
               <span
                 ref={i === activeWord ? activeRef : undefined}
-                onClick={(e) => {
-                  if (e.altKey)
-                    update((p) => {
-                      p.words[i]!.breakAfter = !p.words[i]!.breakAfter;
-                      return p;
-                    });
-                  else if (e.shiftKey && sel) setSel([Math.min(sel[0], i), Math.max(sel[1], i)]);
-                  else {
-                    setSel([i, i]);
-                    seek(w.start);
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  // Le clavier revient au texte (sinon ⌫ irait au champ de la colonne de droite).
+                  (document.activeElement as HTMLElement | null)?.blur();
+                  if (e.shiftKey && sel) {
+                    onSel([Math.min(sel[0], i), Math.max(sel[1], i)]);
+                    return;
                   }
+                  drag.current = { anchor: i, moved: false };
+                  onSel([i, i]);
+                  seek(w.start);
                 }}
-                onDoubleClick={() => setEditing(i)}
-                className={`cursor-pointer rounded-[2px] ${cutCls} ${w.recovered ? "italic text-recovered underline decoration-dotted" : ""} ${
-                  inSel ? "bg-accent-soft" : ""
-                } ${i === activeWord ? "bg-[rgba(233,196,106,0.45)]" : "hover:bg-hover"}`}
+                onMouseEnter={() => {
+                  const d = drag.current;
+                  if (!d) return;
+                  d.moved = true;
+                  onSel([Math.min(d.anchor, i), Math.max(d.anchor, i)]);
+                }}
+                data-word={i}
+                className={`cursor-text rounded-[2px] ${cutCls} ${w.recovered ? "italic text-recovered underline decoration-dotted" : ""} ${
+                  inSel ? "" : i === activeWord ? "bg-[rgba(233,196,106,0.45)]" : "hover:bg-hover"
+                }`}
               >
                 {label}
               </span>
-              {w.breakAfter && <span className="mx-0.5 text-faint" aria-hidden="true">|</span>}{" "}
+              {w.breakAfter && <span className="px-0.5 text-faint" aria-hidden="true">|</span>}
+              {!lastInSel && " "}
             </Fragment>
           );
-        })}
+        }), items, sel)}
       </div>
       <p className="mx-auto mt-6 max-w-[700px] text-xs text-muted">
-        Clic : aller au mot · Maj+clic : sélectionner · Suppr : couper ou remettre · Double-clic : corriger · ⌥+clic : fin de sous-titre
+        Glisser sur le texte pour le sélectionner, puis le retirer ou le corriger dans la colonne de droite (⌫ retire, ← → déplacent, Maj étend). Clic : aller au mot.
       </p>
     </div>
   );
+}
+
+/**
+ * Regroupe les éléments rendus de la sélection dans UNE boîte (bordure et fond d'accent), comme les
+ * marqueurs de coupe : on voit d'un coup d'œil ce qui est sélectionné. La boîte suit les retours à la ligne.
+ */
+function groupSelection(nodes: React.ReactNode[], items: ({ type: "word"; i: number } | { type: "cut" })[], sel: [number, number] | null) {
+  if (!sel) return nodes;
+  const out: React.ReactNode[] = [];
+  let box: React.ReactNode[] = [];
+  let inside = false;
+  items.forEach((it, k) => {
+    if (it.type === "word" && it.i === sel[0]) inside = true;
+    if (inside) box.push(nodes[k]);
+    else out.push(nodes[k]);
+    if (it.type === "word" && it.i === sel[1] && inside) {
+      inside = false;
+      out.push(
+        <span key="selection" className="selbox">
+          {box}
+        </span>,
+        " ",
+      );
+      box = [];
+    }
+  });
+  if (box.length) out.push(<span key="selection" className="selbox">{box}</span>);
+  return out;
 }
