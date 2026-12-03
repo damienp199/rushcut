@@ -26,6 +26,8 @@ export interface RushcutApi {
   exportVideo(project: Project): Promise<void>;
   /** Relance l'export enregistré d'un projet (après un échec). */
   retryExport(source: string): Promise<void>;
+  /** Valide un projet exporté (rangé dans _final/) ou le remet en cours ; renvoie le nouveau chemin de sa vidéo. */
+  validate(source: string, done: boolean): Promise<string>;
   /** Annule la tâche en cours d'un projet. */
   cancel(source: string): Promise<void>;
   /** Assemble (ou réutilise) le montage continu ; renvoie sa clé et son URL pour l'aperçu. */

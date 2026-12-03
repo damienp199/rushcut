@@ -5,10 +5,10 @@ import { join } from "node:path";
 import { parseProject, type Project } from "../core/project";
 import { buildMontage } from "../engine/montage";
 import { waveform } from "../engine/waveform";
-import { status, type ProjectStatus } from "../engine/pipeline";
+import { status, validate, type ProjectStatus } from "../engine/pipeline";
 import { killChildren, withHomebrewPath } from "../engine/run";
 import { cancelTask } from "../engine/tasks";
-import { config, loadProject, projectDir, projectFile, readProject, saveProject, setConfig, workspaceDir } from "../engine/workspace";
+import { config, loadProject, projectDir, projectRoot, projectFile, readProject, saveProject, setConfig, workspaceDir } from "../engine/workspace";
 import type { Look } from "../core/project";
 import { startMediaServer } from "../engine/media-server";
 import { askClaude, type ChatTurn } from "./claude";
@@ -117,12 +117,18 @@ ipcMain.handle("load", (_e, source: string) => {
   lastWritten = readFileSync(projectFile(source), "utf8");
   return p;
 });
-ipcMain.handle("save", (_e, project: Project) => save(parseProject(project)));
+// Un projet validé entre-temps a changé de dossier : on n'en recrée pas un vide à l'ancien endroit.
+ipcMain.handle("save", (_e, project: Project) => existsSync(projectRoot(project.source)) && save(parseProject(project)));
 ipcMain.handle("export", (_e, project: Project) => {
   save(parseProject(project));
   launch("export", project.source);
 });
 ipcMain.handle("retry-export", (_e, source: string) => launch("export", source));
+ipcMain.handle("validate", (_e, source: string, done: boolean) => {
+  const moved = validate(source, done);
+  sendStatus();
+  return moved;
+});
 ipcMain.handle("cancel", (_e, source: string) => void cancelTask(source));
 ipcMain.handle("prepare", (_e, source: string) => launch("prepare", source));
 ipcMain.handle("montage", async (_e, project: Project) => {

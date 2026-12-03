@@ -10,6 +10,7 @@ Commandes, depuis le dépôt Rushcut (`pnpm -C <dépôt> -s rushcut …` ailleur
 - `prepare <projet>` : relance une préparation échouée.
 - `auto <projet>` : relance la passe Claude (écrase ses décisions, jamais celles de l'utilisateur).
 - `export <projet>` : écrit `<vidéo>_final.mp4` dans le dossier du projet, puis le vérifie ; refusé si une tâche tourne déjà sur ce projet.
+- `valider <projet>` : range un projet exporté (tout son dossier) dans `_final/` ; `reprendre <projet>` le remet en cours.
 - `cancel <projet>` : annule la tâche en cours ; le `_final` précédent reste intact.
 - `bilan` : ce que l'utilisateur a corrigé par rapport à la passe Claude.
 - `reglages [--dossier <chemin>] [--inbox <chemin>] [--look <look>]` : lit ou règle les dossiers et le look de toutes les vidéos (naturel, cinema, chaud, froid, film, sombre).

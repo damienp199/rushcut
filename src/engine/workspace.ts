@@ -7,6 +7,7 @@ import { Look, parseProject, type Project } from "../core/project";
 const VIDEO_EXT = new Set([".mp4", ".mov", ".m4v", ".mkv", ".webm"]);
 const FINAL = "_final";
 const INBOX = "_inbox";
+const DONE = "_final";
 /** Une vidéo d'inbox/ inchangée depuis ce délai a fini d'être copiée (ms). */
 const SETTLED = 5000;
 
@@ -65,6 +66,8 @@ export interface VideoEntry {
   source: string;
   name: string;
   status: "brut" | "prêt" | "rendu";
+  /** Validé : rangé dans _final/. */
+  done: boolean;
 }
 
 /** Vidéo originale d'un dossier de projet : la vidéo de sa racine qui n'est pas un export. */
@@ -73,10 +76,12 @@ export function originalIn(root: string): string | null {
   return name ? join(root, name) : null;
 }
 
-/** Projets du dossier de travail : dossiers de la racine qui contiennent rushcut/. */
+/** Projets validés : rangés, dossier entier, dans _final/ du dossier des projets. */
+export const doneDir = () => join(workspaceDir(), DONE);
+
 /** Vidéo originale d'un projet désigné par son nom, son dossier ou sa vidéo. */
 export function findSource(arg: string): string {
-  for (const p of [resolve(arg), join(workspaceDir(), arg)]) {
+  for (const p of [resolve(arg), join(workspaceDir(), arg), join(doneDir(), arg)]) {
     if (!existsSync(p)) continue;
     if (statSync(p).isFile()) return p;
     const s = originalIn(p);
@@ -85,24 +90,50 @@ export function findSource(arg: string): string {
   throw new Error(`Projet introuvable : ${arg}`);
 }
 
+/** Projets : dossiers qui contiennent rushcut/, à la racine du dossier des projets (en cours) et dans _final/ (validés). */
 export function listVideos(): VideoEntry[] {
   mkdirSync(workspaceDir(), { recursive: true });
   mkdirSync(inboxDir(), { recursive: true });
-  const found: { source: string; mtime: number }[] = [];
-  for (const name of readdirSync(workspaceDir())) {
-    const root = join(workspaceDir(), name);
-    if (name.startsWith(".") || root === inboxDir() || !existsSync(join(root, "rushcut"))) continue;
-    const source = originalIn(root);
-    if (source) found.push({ source, mtime: statSync(source).mtimeMs });
+  const found: { source: string; mtime: number; done: boolean }[] = [];
+  for (const [dir, done] of [[workspaceDir(), false], [doneDir(), true]] as const) {
+    if (!existsSync(dir)) continue;
+    for (const name of readdirSync(dir)) {
+      const root = join(dir, name);
+      if (name.startsWith(".") || root === inboxDir() || !existsSync(join(root, "rushcut"))) continue;
+      const source = originalIn(root);
+      if (source) found.push({ source, mtime: statSync(source).mtimeMs, done });
+    }
   }
   return found
     .sort((a, b) => b.mtime - a.mtime)
-    .map(({ source }) => ({
+    .map(({ source, done }) => ({
       id: basename(projectRoot(source)),
       source,
       name: basename(projectRoot(source)),
       status: existsSync(outputFile(source)) ? "rendu" : existsSync(projectFile(source)) ? "prêt" : "brut",
+      done,
     }));
+}
+
+/** Déplace tout le dossier d'un projet dans `to` (nom libre trouvé au besoin) ; renvoie le nouveau chemin de sa vidéo. */
+function moveProject(source: string, to: string): string {
+  const name = basename(projectRoot(source));
+  mkdirSync(to, { recursive: true });
+  let root = join(to, name);
+  for (let i = 2; existsSync(root); i++) root = join(to, `${name} ${i}`);
+  renameSync(projectRoot(source), root);
+  return join(root, basename(source));
+}
+
+/** Valide un projet exporté : son dossier part dans _final/. */
+export function validateProject(source: string): string {
+  if (!existsSync(outputFile(source))) throw new Error("Pas encore exporté : rien à valider");
+  return moveProject(source, doneDir());
+}
+
+/** Remet un projet validé en cours : son dossier revient à la racine. */
+export function reopenProject(source: string): string {
+  return moveProject(source, workspaceDir());
 }
 
 /** Vidéos déposées dans inbox/, copiées ou en cours de copie. */

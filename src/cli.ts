@@ -9,7 +9,7 @@ import { modelPath } from "./engine/config";
 import { refineWordBoundaries } from "./core/cuts";
 import { Look, LOOKS } from "./core/project";
 import { audioFile, findSource, config, inboxVideos, listVideos, loadProject, loadReference, saveProject, setConfig, workDir } from "./engine/workspace";
-import { exportProject, importAll, prepareProject, status } from "./engine/pipeline";
+import { exportProject, importAll, prepareProject, status, validate } from "./engine/pipeline";
 import { cancelTask } from "./engine/tasks";
 import { corrections, summary } from "./core/learning";
 
@@ -19,6 +19,7 @@ import { corrections, summary } from "./core/learning";
  *   prepare <projet>       transcription, passe Claude, amélioration (relance une préparation échouée)
  *   auto <projet>          relance la passe Claude
  *   export <projet>        <vidéo>_final.mp4, vérifié
+ *   valider <projet>       range le projet exporté dans _final/ (reprendre <projet> : le remet en cours)
  *   cancel <projet>        annule la tâche en cours (le _final précédent reste intact)
  *   status [--json]        état de chaque projet
  *   bilan                  ce que l'utilisateur a corrigé (calibrage)
@@ -66,6 +67,8 @@ if (command === "import") {
   console.log(`→ ${out.output}`);
   for (const i of out.issues) console.log(`  ⚠ ${i.at.toFixed(1)} s : « ${i.missing.join(" ")} » introuvable`);
   if (out.issues.length === 0) console.log("  ✓ Vérification : aucune coupe suspecte");
+} else if (command === "valider" || command === "reprendre") {
+  console.log(`→ ${validate(source(), command === "valider")}`);
 } else if (command === "cancel") {
   console.log(cancelTask(source()) ? "Annulé" : "Aucune tâche");
 } else if (command === "bilan") {

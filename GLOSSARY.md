@@ -8,6 +8,9 @@ Montage d'une vidéo face caméra : Claude monte, l'utilisateur regarde, corrige
 La vidéo telle que filmée, jamais modifiée ; tous les temps du montage s'y rapportent.
 _Avoid_ : rush, original
 
+**Valider** :
+Ranger un projet exporté, dossier entier, dans `_final/` : il passe dans les vidéos terminées.
+
 **Finition** :
 Étalonnage, look et nettoyage du son, appliqués à l'export aux seuls passages gardés ; l'édition lit la vidéo brute.
 _Avoid_ : source améliorée

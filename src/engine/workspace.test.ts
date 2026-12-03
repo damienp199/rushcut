@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import { Project } from "../core/project";
-import { importInbox, inboxDir, listVideos, loadProject, outputFile, projectFile, saveProject } from "./workspace";
+import { importInbox, inboxDir, listVideos, loadProject, outputFile, projectFile, reopenProject, saveProject, validateProject } from "./workspace";
 
 let root: string;
 beforeEach(() => {
@@ -49,6 +49,18 @@ describe("workspace", () => {
     const [source] = importInbox();
     writeFileSync(outputFile(source!), "");
     mkdirSync(join(root, "autre-dossier"));
-    expect(listVideos()).toEqual([{ id: "flow", source, name: "flow", status: "rendu" }]);
+    expect(listVideos()).toEqual([{ id: "flow", source, name: "flow", status: "rendu", done: false }]);
+  });
+
+  it("valider range tout le dossier dans _final/ ; reprendre le remet à la racine", () => {
+    drop("flow.mov", 60_000);
+    const [source] = importInbox();
+    expect(() => validateProject(source!)).toThrow();
+    writeFileSync(outputFile(source!), "");
+    const done = validateProject(source!);
+    expect(done).toBe(join(root, "_final", "flow", "flow.mov"));
+    expect(existsSync(outputFile(done))).toBe(true);
+    expect(listVideos().map((v) => v.done)).toEqual([true]);
+    expect(reopenProject(done)).toBe(source);
   });
 });

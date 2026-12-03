@@ -1,7 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { ProjectStatus } from "../engine/pipeline";
-import { LOOKS, type Look } from "../core/project";
-import type { Config } from "../engine/workspace";
 
 const api = window.rushcut;
 const pct = (r: number) => Math.round(r * 100);
@@ -130,45 +128,9 @@ export function Exports({ projects, since, onOpen }: { projects: ProjectStatus[]
   );
 }
 
-/** Réglages de l'app (roue) : les deux dossiers, et le look de toutes les vidéos, appliqué à l'export. */
-export function Settings() {
-  const [c, setC] = useState<Config | null>(null);
-  useEffect(() => void api.config().then(setC), []);
-  const row = (kind: "dossier" | "inbox", label: string) => (
-    <button className="flex w-full flex-col gap-0.5 rounded-md px-2.5 py-2 text-left hover:bg-hover" onClick={async () => setC(await api.chooseFolder(kind))}>
-      <span className="font-medium">{label}</span>
-      <span className="truncate text-xs text-muted" title={c?.[kind]}>
-        {c?.[kind]}
-      </span>
-    </button>
-  );
-  return (
-    <Popover
-      label="Réglages"
-      button={(toggle) => (
-        <button className="btn btn-icon" aria-label="Réglages" title="Réglages" onClick={toggle}>
-          <Icon>
-            <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
-            <circle cx="12" cy="12" r="3" />
-          </Icon>
-        </button>
-      )}
-    >
-      {row("dossier", "Projets")}
-      {row("inbox", "Inbox")}
-      <label className="flex items-center gap-2 px-2.5 py-2">
-        <span className="flex-1 font-medium">Look</span>
-        <select className="field w-[120px]" aria-label="Look" value={c?.look ?? "cinema"} onChange={async (e) => setC(await api.setLook(e.target.value as Look))}>
-          {LOOKS.map((l) => (
-            <option key={l}>{l}</option>
-          ))}
-        </select>
-      </label>
-      <div className="mt-1 flex justify-end border-t border-line px-1 pt-1.5">
-        <button className="btn" onClick={() => api.openWorkspace()}>
-          Ouvrir le dossier
-        </button>
-      </div>
-    </Popover>
-  );
-}
+export const GEAR = (
+  <Icon>
+    <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
+    <circle cx="12" cy="12" r="3" />
+  </Icon>
+);

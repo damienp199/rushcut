@@ -31,8 +31,8 @@ if (!("rushcut" in window)) {
   };
   const ready = fixture.then((p) => {
     projects = [
-      { name: "nouvelle-video", source: "/dev/nouvelle.mp4", ready: false, task: task("preparation", 0.1), final: null },
-      { name: "20261130-DgW9pcxiF9t", source: p.source, ready: true, task: null, final: null },
+      { name: "nouvelle-video", source: "/dev/nouvelle.mp4", ready: false, done: false, task: task("preparation", 0.1), final: null },
+      { name: "20261130-DgW9pcxiF9t", source: p.source, ready: true, done: false, task: null, final: null },
     ];
     tick("/dev/nouvelle.mp4");
   });
@@ -48,6 +48,11 @@ if (!("rushcut" in window)) {
       tick(p.source);
     },
     retryExport: async () => {},
+    validate: async (source, done) => {
+      projects = projects.map((x) => (x.source === source ? { ...x, done } : x));
+      emit();
+      return source;
+    },
     cancel: async (source) => {
       projects = projects.map((x) => (x.source === source ? { ...x, task: null } : x));
       emit();

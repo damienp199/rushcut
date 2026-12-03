@@ -5,8 +5,8 @@ import { autoEdit } from "./autoedit";
 import { modelPath, vadModelPath } from "./config";
 import { prepare } from "./prepare";
 import { render, type RenderResult } from "./render";
-import { importLock, readTask, runTask, type Task } from "./tasks";
-import { importInbox, inboxVideos, listVideos, loadProject, outputFile, projectDir, projectFile } from "./workspace";
+import { importLock, readTask, running, runTask, type Task } from "./tasks";
+import { importInbox, inboxVideos, listVideos, loadProject, outputFile, projectDir, projectFile, reopenProject, validateProject } from "./workspace";
 
 /**
  * Les actions du pipeline, telles que l'app et la ligne de commande les lancent (ADR 0018) : chacune tourne
@@ -95,6 +95,8 @@ export interface ProjectStatus {
   source: string;
   /** Préparation finie (projet.json écrit, plus de tâche de préparation) : le projet s'ouvre. */
   ready: boolean;
+  /** Validé : dossier rangé dans _final/, section Terminées. */
+  done: boolean;
   task: Task | null;
   /** Dernier export, et les mots que sa vérification n'a pas retrouvés. */
   final: { file: string; date: string; issues: Issue[] } | null;
@@ -110,8 +112,15 @@ export function status(): ProjectStatus[] {
       name: v.name,
       source: v.source,
       ready: existsSync(projectFile(v.source)) && task?.tache !== "preparation",
+      done: v.done,
       task,
       final: existsSync(out) ? { file: out, date: statSync(out).mtime.toISOString(), issues } : null,
     };
   });
+}
+
+/** Valide un projet exporté (dossier rangé dans _final/), ou le remet en cours ; jamais pendant une tâche. */
+export function validate(source: string, done = true): string {
+  if (running(readTask(source))) throw new Error("Une tâche tourne sur ce projet");
+  return done ? validateProject(source) : reopenProject(source);
 }
