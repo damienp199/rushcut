@@ -407,6 +407,7 @@ export function Editor({ initial, title, listOpen, onToggleList, onRendered }: P
                   onToggleLoop={() => setLoop((v) => !v)}
                   rate={rate}
                   onRate={setRate}
+                  time={time}
                 />
               )}
             </>

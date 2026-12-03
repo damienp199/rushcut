@@ -24,6 +24,8 @@ interface Props {
   onToggleLoop(): void;
   rate: number;
   onRate(r: number): void;
+  /** Position de lecture (temps source) : la tête de lecture suit l'écoute. */
+  time: number;
 }
 
 const Kbd = ({ children }: { children: React.ReactNode }) => (
@@ -248,6 +250,9 @@ export function Cadrage(props: Props) {
               +
             </button>
           </div>
+        )}
+        {props.time >= from && props.time <= to && (
+          <div className="pointer-events-none absolute top-0 bottom-0 z-[15] w-[2px] -translate-x-1/2 bg-ink" style={{ left: pct(props.time) }} />
         )}
         <div className="pointer-events-none absolute inset-x-0 bottom-1 h-[18px] text-xs">
           {visible.map(({ w, i }) => {
