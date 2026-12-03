@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { autoBounds, closeSilence, cutSilence, frontierNeighbour, keptBounds, moveFrontier } from "../core/bounds";
 import type { Cut } from "../core/cutlist";
 import type { Project } from "../core/project";
+import { fitView, followView, panView, zoomView, type View } from "../core/view";
 import { secs } from "./Document";
+import { useWidth } from "./MiniCarte";
 
 const api = window.rushcut;
-const BARS = 200;
 
 /** Ce qu'édite la bande : des mots sélectionnés, ou un passage retiré (blanc, mots retirés). */
 export type BandTarget = { sel: [number, number] | null; cut: Cut | null };
@@ -28,6 +29,14 @@ interface Props {
   time: number;
   /** Clic sur la forme d'onde : la lecture se place là (et continue si elle jouait). */
   onSeek(t: number): void;
+  playing(): boolean;
+  /** Portion de la vidéo brute affichée, partagée avec la mini-carte. */
+  view: View;
+  onView: Dispatch<SetStateAction<View>>;
+  /** La vue suit la lecture ; zoomer ou défiler à la main la décroche, recadrer ou « Écouter » la raccroche. */
+  follow: { current: boolean };
+  /** La mini-carte, posée juste au-dessus de la forme d'onde. */
+  map: ReactNode;
 }
 
 const Kbd = ({ children }: { children: React.ReactNode }) => (
@@ -49,12 +58,14 @@ const FOLD = ["M2 12h6", "M22 12h-6", "M12 2v2", "M12 8v2", "M12 14v2", "M12 20v
 const fmtMs = (v: number) => (v === 0 ? "±0 ms" : `${v > 0 ? "+" : "−"}${Math.abs(Math.round(v))} ms`);
 
 /**
- * La bande du bas : l'audio de la sélection. L'écoute, la boucle (⌘L) et la vitesse (L), puis la forme
+ * Le cadrage : l'audio de la vidéo brute, recadré sur chaque sélection ; ⌘+ / ⌘− ou pincement pour zoomer,
+ * deux doigts pour défiler, ⇧Z pour recadrer, ⌥ + molette pour l'amplitude. L'écoute, la boucle (⌘L) et la vitesse (L), puis la forme
  * d'onde où chaque mot est un bloc entre deux frontières. Tout ce qui est hors d'un bloc est retiré ; on déplace une frontière à la
  * souris, ou avec ← → au clavier (Maj : une image).
  */
 export function Cadrage(props: Props) {
-  const { project, target, update, loop, onToggleLoop, rate, onRate } = props;
+  const { project, target, update, loop, onToggleLoop, rate, onRate, view, onView } = props;
+  const duration = project.duration;
   const words = project.words;
   const n = words.length;
   const bounds = keptBounds(project);
@@ -101,28 +112,90 @@ export function Cadrage(props: Props) {
       return p;
     });
 
-  // Fenêtre affichée : la zone éditée et un peu de contexte.
+  // Zone éditée : le cadrage s'y recadre à chaque sélection (⇧Z : à nouveau).
   let regionStart = cursors.length ? Math.min(...cursors.map(at)) : (cut?.start ?? 0);
   let regionEnd = cursors.length ? Math.max(...cursors.map(at)) : (cut?.end ?? 0);
   if (cut && !keptSel.length) {
     regionStart = Math.min(regionStart, cut.start);
     regionEnd = Math.max(regionEnd, cut.end);
   }
-  const pad = Math.max(0.6, (3 - (regionEnd - regionStart)) / 2);
-  const from = Math.max(0, regionStart - pad);
-  const to = Math.min(project.duration, regionEnd + pad);
+  const hasRegion = cursors.length > 0 || !!cut;
+  const fit = () => {
+    if (!hasRegion) return;
+    props.follow.current = true;
+    onView(fitView(regionStart, regionEnd, duration));
+  };
+  const targetKey = `${sel?.join("-")}|${cut?.key}`;
+  useEffect(() => {
+    fit();
+  }, [targetKey]);
+  // Pendant la lecture, la vue suit la tête de lecture.
+  useEffect(() => {
+    if (props.follow.current && props.playing()) onView((v) => followView(v, props.time, duration));
+  }, [props.time]);
+
+  const { from, to } = view;
   const span = Math.max(0.1, to - from);
+  /** Largeur à l'écran d'une durée. */
+  const px = (d: number) => (d / span) * width;
   const pct = (t: number) => `${(((Math.min(to, Math.max(from, t)) - from) / span) * 100).toFixed(3)}%`;
   const wpct = (a: number, b: number) => `${((Math.max(0, Math.min(to, b) - Math.max(from, a)) / span) * 100).toFixed(3)}%`;
 
+  const [box, width] = useWidth<HTMLDivElement>();
+  const bars = Math.max(1, Math.floor(width / 3));
   const [peaks, setPeaks] = useState<number[]>([]);
   useEffect(() => {
     let alive = true;
-    api.waveform(project.source, from, to, BARS).then((p) => alive && setPeaks(p));
+    if (width) api.waveform(project.source, from, to, bars).then((p) => alive && setPeaks(p));
     return () => {
       alive = false;
     };
-  }, [project.source, from.toFixed(2), to.toFixed(2)]);
+  }, [project.source, from, to, bars]);
+
+  // Molette : pincement ou ⌘ zoome autour du pointeur, ⌥ règle l'amplitude, sinon on défile.
+  const [gain, setGain] = useState(1);
+  const viewRef = useRef(view);
+  viewRef.current = view;
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const v = viewRef.current;
+      const r = el.getBoundingClientRect();
+      const s = v.to - v.from;
+      if (e.altKey) return setGain((g) => Math.min(16, Math.max(1, g * Math.exp(-e.deltaY * 0.01))));
+      const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+      const next = e.ctrlKey || e.metaKey ? zoomView(v, Math.exp(e.deltaY * 0.01), v.from + ((e.clientX - r.left) / r.width) * s, duration) : panView(v, (d / r.width) * s, duration);
+      // Plusieurs crans peuvent arriver avant le prochain rendu : chacun part du précédent.
+      viewRef.current = next;
+      props.follow.current = false;
+      onView(next);
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [duration]);
+
+  // Clavier : ⌘+ / ⌘− autour de la tête de lecture (ou du centre), ⇧Z recadre sur la sélection.
+  const keys = useRef({ zoom: (_f: number) => {}, fit: () => {} });
+  keys.current = {
+    zoom: (f) => {
+      props.follow.current = false;
+      onView((v) => zoomView(v, f, props.time >= v.from && props.time <= v.to ? props.time : (v.from + v.to) / 2, duration));
+    },
+    fit,
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT") return;
+      if (e.metaKey && (e.key === "=" || e.key === "+")) (e.preventDefault(), keys.current.zoom(0.5));
+      if (e.metaKey && e.key === "-") (e.preventDefault(), keys.current.zoom(2));
+      if (e.shiftKey && !e.metaKey && !e.ctrlKey && e.key.toLowerCase() === "z") (e.preventDefault(), keys.current.fit());
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   const visible = words.map((w, i) => ({ w, i })).filter(({ w, i }) => (w.cut ? w.end : bounds[i]!.end) > from && (w.cut ? w.start : bounds[i]!.start) < to);
   const kept = visible.filter(({ w }) => !w.cut);
@@ -131,7 +204,6 @@ export function Cadrage(props: Props) {
   const gaps = kept.slice(0, -1).map(({ i }, k) => ({ a: bounds[i]!.end, b: bounds[kept[k + 1]!.i]!.start })).filter((g) => g.b - g.a > 0.005);
 
   // Glisser une frontière.
-  const box = useRef<HTMLDivElement>(null);
   const drag = useRef<{ c: Cursor; x0: number; v0: number } | null>(null);
   const onDown = (k: number) => (e: React.PointerEvent) => {
     setActive(k);
@@ -180,12 +252,13 @@ export function Cadrage(props: Props) {
           </span>
         </span>
         {cursors.length > 0 && (
-          <button className="btn btn-icon ml-auto h-[30px] w-[30px] border border-line bg-raised" onClick={reset} aria-label="Réinitialiser le cadrage" title="Réinitialiser le cadrage">
+          <button className="btn btn-icon ml-auto h-[30px] w-[30px] border border-line bg-raised" onClick={reset} aria-label="Réinitialiser les frontières" title="Réinitialiser les frontières">
             <Icon d={UNDO} />
           </button>
         )}
       </div>
 
+      {props.map}
       <div
         ref={box}
         className="relative h-[170px] cursor-text overflow-hidden rounded-md border border-line bg-bg"
@@ -209,17 +282,17 @@ export function Cadrage(props: Props) {
             style={{ left: pct(g.a), width: wpct(g.a, g.b), background: "repeating-linear-gradient(135deg, var(--hover) 0 4px, transparent 4px 8px)" }}
             title={`Retiré : ${secs(g.b - g.a)}`}
           >
-            {g.b - g.a >= 0.12 ? `−${secs(g.b - g.a)}` : ""}
+            {px(g.b - g.a) >= 36 ? `−${secs(g.b - g.a)}` : ""}
           </div>
         ))}
         {loop && cursors.length > 0 && (
           <div className="absolute top-[34px] h-1.5 rounded-t-[4px] border-2 border-b-0 border-accent" style={{ left: pct(loopFrom), width: wpct(loopFrom, loopTo) }} />
         )}
         <div className="pointer-events-none absolute inset-x-0.5 top-11 bottom-7 flex items-center gap-px">
-          {(peaks.length ? peaks : Array.from({ length: BARS }, () => 0.04)).map((v, k) => {
-            const t = from + ((k + 0.5) / BARS) * span;
+          {(peaks.length === bars ? peaks : Array.from({ length: bars }, () => 0.04)).map((v, k) => {
+            const t = from + ((k + 0.5) / bars) * span;
             const used = inKept(t);
-            return <div key={k} className="flex-1 rounded-[1px]" style={{ height: `${Math.max(3, v * 100)}%`, background: used ? "var(--wave)" : "var(--wave-cut)", opacity: used ? 1 : 0.35 }} />;
+            return <div key={k} className="flex-1 rounded-[1px]" style={{ height: `${Math.max(3, Math.min(1, v * gain) * 100)}%`, background: used ? "var(--wave)" : "var(--wave-cut)", opacity: used ? 1 : 0.35 }} />;
           })}
         </div>
         {cursors.map((c, k) => {
@@ -276,6 +349,7 @@ export function Cadrage(props: Props) {
           {visible.map(({ w, i }) => {
             const a = w.cut ? w.start : bounds[i]!.start;
             const b = w.cut ? w.end : bounds[i]!.end;
+            if (px(b - a) < 20) return null;
             return (
               <span
                 key={`l${i}`}

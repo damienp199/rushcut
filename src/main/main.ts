@@ -100,7 +100,13 @@ app.whenReady().then(() => {
   // Fenêtre à la taille de l'écran disponible (pas une taille fixe qui bloque l'agrandissement), plein écran
   // autorisé, et menus standard de macOS (Présentation → Plein écran, ⌃⌘F ; Fenêtre → Réduire / Zoom).
   Menu.setApplicationMenu(
-    Menu.buildFromTemplate([{ role: "appMenu" }, { role: "editMenu" }, { role: "viewMenu" }, { role: "windowMenu" }]),
+    // Présentation sans zoom de la page : ⌘+ / ⌘− zooment le cadrage.
+    Menu.buildFromTemplate([
+      { role: "appMenu" },
+      { role: "editMenu" },
+      { label: "Présentation", submenu: [{ role: "reload" }, { role: "toggleDevTools" }, { type: "separator" }, { role: "togglefullscreen" }] },
+      { role: "windowMenu" },
+    ]),
   );
   // Un peu plus petite que l'écran et centrée : chaque bord reste attrapable (en bas, le Dock masqué
   // surgit dès que la souris touche le bord de l'écran).

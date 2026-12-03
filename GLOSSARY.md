@@ -86,8 +86,16 @@ _Avoid_ : hook (hors code), titre
 **Opération** :
 Modification typée que Claude propose dans le chat et que l'app valide puis applique comme un geste de l'utilisateur.
 
+**Cadrage** :
+Forme d'onde de la vidéo brute sous le texte, recadrée sur chaque sélection ; on y zoome et on y glisse les poignées.
+_Avoid_ : bande, timeline
+
+**Mini-carte** :
+Toute la vidéo brute en une ligne, avec les passages retirés et un cadre sur la portion montrée par le cadrage.
+_Avoid_ : minimap, vue d'ensemble
+
 **Poignée** :
-Frontière de mot qu'on glisse sur la forme d'onde.
+Frontière de mot qu'on glisse sur le cadrage.
 
 **Bilan** :
 Relevé de ce que l'utilisateur a corrigé après la passe Claude, pour régler le raccord et la passe.

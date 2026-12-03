@@ -1,4 +1,3 @@
-import type { Cut } from "../core/cutlist";
 import { LOOKS, type Look, type Project } from "../core/project";
 import type { Issue } from "../core/verify";
 
@@ -76,30 +75,5 @@ export function ExportBox(props: {
       )}
       {render?.error && <pre className="m-0 max-h-40 overflow-auto whitespace-pre-wrap text-xs text-accent">{render.error}</pre>}
     </section>
-  );
-}
-
-/** Vue d'ensemble : toute la vidéo, les coupes et la position de lecture. */
-export function Minimap({ duration, cuts, time, selected, onSelect }: { duration: number; cuts: Cut[]; time: number; selected: string | null; onSelect(key: string): void }) {
-  const pct = (t: number) => `${((t / duration) * 100).toFixed(3)}%`;
-  return (
-    <div aria-label="Vue d'ensemble des passages retirés" className="relative mx-4 mb-3 h-7 shrink-0 overflow-hidden rounded-[4px] border border-line bg-sunken">
-      {cuts
-        .filter((c) => c.active)
-        .map((c) => (
-          <button
-            key={c.key}
-            aria-label={`Passage retiré à ${fmt(c.start)}`}
-            onClick={() => onSelect(c.key)}
-            className="absolute top-1.5 bottom-1.5 min-w-[2px] cursor-pointer rounded-[1px] border-0 p-0"
-            style={{
-              left: pct(c.start),
-              width: pct(Math.max(0, c.end - c.start)),
-              background: c.key === selected ? "var(--accent)" : c.by === "claude" ? "var(--info)" : "var(--text-faint)",
-            }}
-          />
-        ))}
-      <div className="pointer-events-none absolute top-0 bottom-0 w-[2px] bg-ink" style={{ left: pct(time) }} />
-    </div>
   );
 }

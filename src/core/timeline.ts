@@ -229,7 +229,7 @@ export function timedCaptions(p: Project, segs: Segment[]): TimedCaption[] {
 }
 
 /** Version de l'assemblage du montage : l'incrémenter fait réassembler les montages en cache. */
-export const MONTAGE_VERSION = 4;
+export const MONTAGE_VERSION = 5;
 
 /**
  * Empreinte du montage (fichier lu + bornes des segments) : change dès qu'une coupe change.

@@ -6,10 +6,12 @@ import { isEnhanced, playbackSource, type Project } from "../core/project";
 import { FPS } from "../core/style";
 import { montageKey, outputDuration, segments, toOutput } from "../core/timeline";
 import type { Issue } from "../core/verify";
+import type { View } from "../core/view";
 import { Cadrage } from "./Cadrage";
 import { Document, type CutFilter } from "./Document";
 import { ClaudePanel } from "./ClaudePanel";
-import { ExportBox, Minimap, VideoSettings } from "./Panels";
+import { MiniCarte } from "./MiniCarte";
+import { ExportBox, VideoSettings } from "./Panels";
 import { Preview, type PreviewHandle } from "./Preview";
 import { TextToolbar } from "./TextToolbar";
 
@@ -39,6 +41,8 @@ export function Editor({ initial, title, listOpen, onToggleList, onRendered }: P
   const [loop, setLoop] = useState(false);
   const [editing, setEditing] = useState(false);
   const [rate, setRate] = useState(1);
+  const [view, setView] = useState<View>(() => ({ from: 0, to: Math.min(initial.duration, 30) }));
+  const follow = useRef(true);
   const [render, setRender] = useState<{ progress: number; output?: string; issues?: Issue[]; error?: string } | null>(null);
   const history = useRef<Project[]>([]);
   const future = useRef<Project[]>([]);
@@ -225,6 +229,7 @@ export function Editor({ initial, title, listOpen, onToggleList, onRendered }: P
   }, [loop, rangeKey]);
 
   const listen = () => {
+    follow.current = true;
     if (loop) return preview.current?.toggle();
     if (range) preview.current?.playRange(range.from, range.to + 0.1);
   };
@@ -382,23 +387,23 @@ export function Editor({ initial, title, listOpen, onToggleList, onRendered }: P
                 }}
                 onRemoveBreak={(i) => update((p) => ((p.words[i]!.breakAfter = false), p))}
               />
-              <div className="pt-3">
-                <Minimap duration={project.duration} cuts={cuts} time={time} selected={selected} onSelect={selectCut} />
-              </div>
-              {(sel || cut) && (
-                <Cadrage
-                  project={project}
-                  target={bandTarget}
-                  update={update}
-                  onListen={listen}
-                  loop={loop}
-                  onToggleLoop={() => setLoop((v) => !v)}
-                  rate={rate}
-                  onRate={setRate}
-                  time={time}
-                  onSeek={(t) => preview.current?.seek(t)}
-                />
-              )}
+              <Cadrage
+                project={project}
+                target={bandTarget}
+                update={update}
+                onListen={listen}
+                loop={loop}
+                onToggleLoop={() => setLoop((v) => !v)}
+                rate={rate}
+                onRate={setRate}
+                time={time}
+                onSeek={(t) => preview.current?.seek(t)}
+                playing={() => preview.current?.playing() ?? false}
+                view={view}
+                onView={setView}
+                follow={follow}
+                map={<MiniCarte source={project.source} duration={project.duration} cuts={cuts} time={time} selected={selected} onSelect={selectCut} view={view} onView={(v) => ((follow.current = false), setView(v))} />}
+              />
             </>
           )}
         </div>

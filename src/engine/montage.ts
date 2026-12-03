@@ -6,9 +6,11 @@ import { frameSegments, montageKey, segments } from "../core/timeline";
 import { run } from "./run";
 import { projectDir } from "./workspace";
 
-/** Fondu enchaîné quand la coupe tombe dans l'air d'un blanc / en pleine parole (s). */
+/** Fondu enchaîné quand la coupe tombe dans l'air d'un blanc (s). */
 const XF_AIR = 0.1;
-const XF_SPEECH = 0.025;
+/** Coupe en pleine parole : le son gardé s'éteint avant la coupe, le suivant s'ouvre après (s). */
+const FADE_OUT = 0.03;
+const FADE_IN = 0.005;
 /** Niveau de la nappe d'ambiance sous la voix. */
 const BED_LEVEL = 0.7;
 
@@ -20,7 +22,7 @@ export interface Montage {
 /**
  * Assemble les morceaux gardés en UNE vidéo continue (projets/<id>/montage-<clé>.mp4) :
  * l'aperçu la lit d'un trait (pas de bascule entre lecteurs à chaque coupe) et le rendu en part.
- * Vidéo coupée à l'image près ; son en fondu enchaîné adapté au raccord, nappe d'ambiance continue, volume normalisé.
+ * Vidéo coupée à l'image près ; son en fondu adapté au raccord, nappe d'ambiance continue, volume normalisé.
  * Réutilisé tel quel si les coupes n'ont pas changé.
  */
 /** Assemblages en cours dans ce processus : une même demande répétée attend le même résultat. */
@@ -48,16 +50,16 @@ async function assemble(p: Project): Promise<Montage> {
   if (parts.length === 0) throw new Error("Rien à monter : tout est coupé.");
   const n = parts.length;
 
-  // Fondu enchaîné adapté à chaque raccord : long (100 ms) quand la coupe tombe dans l'air d'un blanc,
-  // court (25 ms) quand elle tombe en pleine parole (mot coupé). Puissance constante (qsin) : pas de creux.
+  // Raccord dans l'air d'un blanc : fondu enchaîné de 100 ms, à puissance constante (qsin). Coupe en pleine
+  // parole : pas de chevauchement (il ferait entendre une bribe du son retiré) ; le son gardé s'éteint sur
+  // 30 ms avant la coupe et le suivant s'ouvre en 5 ms, sans tic. La nappe d'ambiance comble le creux.
   const inSilence = (t: number) => p.silences.some((s) => t >= s.start - 0.02 && t <= s.end + 0.02);
-  const xf = parts.map((part, i) => {
-    if (i === 0) return 0;
+  const air = parts.map((part, i) => {
+    if (i === 0) return false;
     const prev = parts[i - 1]!;
-    const prevEnd = (prev.srcFrom + prev.to - prev.from) / FPS;
-    const nextStart = part.srcFrom / FPS;
-    return inSilence(prevEnd) && inSilence(nextStart) ? XF_AIR : XF_SPEECH;
+    return inSilence((prev.srcFrom + prev.to - prev.from) / FPS) && inSilence(part.srcFrom / FPS);
   });
+  const xf = air.map((a) => (a ? XF_AIR : 0));
 
   const graph = [
     `[0:v]fps=${FPS},split=${n}${parts.map((_, i) => `[v${i}]`).join("")}`,
@@ -66,17 +68,21 @@ async function assemble(p: Project): Promise<Montage> {
   let lead = 0;
   parts.forEach(({ from, to, srcFrom }, i) => {
     graph.push(`[v${i}]trim=start_frame=${srcFrom}:end_frame=${srcFrom + to - from},setpts=PTS-STARTPTS[vs${i}]`);
-    // Chaque morceau déborde de la moitié du fondu de part et d'autre : durée et synchro restent exactes.
+    // Chaque morceau déborde de la moitié du fondu enchaîné de part et d'autre : durée et synchro restent exactes.
     const start = Math.max(0, srcFrom / FPS - xf[i]! / 2);
     const pre = srcFrom / FPS - start;
     if (i === 0) lead = pre;
     const len = pre + (to - from) / FPS + (xf[i + 1] ?? 0) / 2;
-    graph.push(`[a${i}]atrim=start=${start.toFixed(4)}:duration=${len.toFixed(4)},asetpts=PTS-STARTPTS[as${i}]`);
+    const fades = [
+      i > 0 && !air[i] ? `afade=t=in:d=${FADE_IN}` : "",
+      i < n - 1 && !air[i + 1] ? `afade=t=out:st=${Math.max(0, len - FADE_OUT).toFixed(4)}:d=${FADE_OUT}` : "",
+    ].filter(Boolean);
+    graph.push(`[a${i}]atrim=start=${start.toFixed(4)}:duration=${len.toFixed(4)},asetpts=PTS-STARTPTS${fades.map((f) => `,${f}`).join("")}[as${i}]`);
   });
   graph.push(`${parts.map((_, i) => `[vs${i}]`).join("")}concat=n=${n}:v=1:a=0[vout]`);
   let last = "as0";
   for (let i = 1; i < n; i++) {
-    graph.push(`[${last}][as${i}]acrossfade=d=${xf[i]}:c1=qsin:c2=qsin[x${i}]`);
+    graph.push(air[i] ? `[${last}][as${i}]acrossfade=d=${XF_AIR}:c1=qsin:c2=qsin[x${i}]` : `[${last}][as${i}]concat=n=2:v=0:a=1[x${i}]`);
     last = `x${i}`;
   }
   graph.push(`[${last}]atrim=start=${lead.toFixed(4)},asetpts=PTS-STARTPTS[voice]`);
