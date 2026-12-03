@@ -9,13 +9,12 @@ import type { Issue } from "../core/verify";
 import { Cadrage } from "./Cadrage";
 import { Document, type CutFilter } from "./Document";
 import { ClaudePanel } from "./ClaudePanel";
-import { ExportPanel, Minimap, VideoSettings } from "./Panels";
+import { ExportBox, Minimap, VideoSettings } from "./Panels";
 import { Preview, type PreviewHandle } from "./Preview";
 import { TextToolbar } from "./TextToolbar";
 
 const api = window.rushcut;
 const fmt = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
-type Mode = "montage" | "export";
 
 interface Props {
   initial: Project;
@@ -26,14 +25,13 @@ interface Props {
 }
 
 /**
- * L'écran de montage. Deux modes : Montage et Export. À gauche, ce qui vaut pour toute la vidéo (aperçu,
+ * L'écran de montage. À gauche, ce qui vaut pour toute la vidéo (aperçu, accroche, look, export ;
  * accroche, zoom, look) ; au centre le texte ; en bas la sélection côté audio (action, écoute, boucle,
  * frontières des mots) ; à droite la sélection côté texte (correction, sous-titres).
  */
 export function Editor({ initial, title, listOpen, onToggleList, onRendered }: Props) {
   const [project, setProject] = useState(initial);
   const [time, setTime] = useState(0);
-  const [mode, setMode] = useState<Mode>("montage");
   const [selected, setSelected] = useState<string | null>(null);
   const [sel, setSel] = useState<[number, number] | null>(null);
   const [filter, setFilter] = useState<CutFilter>("all");
@@ -286,7 +284,6 @@ export function Editor({ initial, title, listOpen, onToggleList, onRendered }: P
   keysRef.current = { toggleEmphasis, toggleBreak };
 
   const doRender = async () => {
-    setMode("export");
     setRender({ progress: 0 });
     try {
       const { output, issues } = await api.render(project);
@@ -319,13 +316,6 @@ export function Editor({ initial, title, listOpen, onToggleList, onRendered }: P
           <span className="truncate font-semibold">{title}</span>
           <span className="badge whitespace-nowrap">−{Math.round(removed)} s</span>
         </div>
-        <nav aria-label="Modes" className="no-drag segs" role="tablist">
-          {(["montage", "export"] as Mode[]).map((m) => (
-            <button key={m} role="tab" className="seg px-4" aria-selected={mode === m} onClick={() => setMode(m)}>
-              {m === "montage" ? "Montage" : "Export"}
-            </button>
-          ))}
-        </nav>
         <div className="flex flex-1 items-center justify-end gap-1">
           <button className="btn btn-icon" aria-label="Annuler (⌘Z)" title="Annuler (⌘Z)" onClick={undo}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -336,9 +326,6 @@ export function Editor({ initial, title, listOpen, onToggleList, onRendered }: P
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="m15 14 5-5-5-5" /><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13" />
             </svg>
-          </button>
-          <button className="btn btn-primary ml-2" onClick={doRender} disabled={!!render && !render.output && !render.error}>
-            Valider et exporter
           </button>
         </div>
       </header>
@@ -353,11 +340,12 @@ export function Editor({ initial, title, listOpen, onToggleList, onRendered }: P
             {(!montageUrl || assembling) && <span className="ml-auto h-2 w-2 animate-pulse rounded-full bg-faint" title="Assemblage de l'aperçu…" />}
           </div>
           <VideoSettings project={project} update={update} enhancing={enhancing} />
+          <ExportBox render={render} onRender={doRender} onSeek={(t) => preview.current?.seek(t)} />
         </section>
 
         {/* Centre */}
         <div className="flex min-w-0 flex-1 flex-col">
-          {mode === "montage" && (
+          {(
             <>
               <TextToolbar
                 project={project}
@@ -412,10 +400,9 @@ export function Editor({ initial, title, listOpen, onToggleList, onRendered }: P
               )}
             </>
           )}
-          {mode === "export" && <ExportPanel duration={total} render={render} onRender={doRender} onSeek={(t) => preview.current?.seek(t)} />}
         </div>
 
-        {mode === "montage" && (
+        {(
           <ClaudePanel project={project} sel={sel} update={update} onEdited={(p) => setProject(p)} />
         )}
       </div>
