@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import type { Cut } from "../core/cutlist";
 import type { Project } from "../core/project";
 
@@ -18,6 +18,10 @@ interface Props {
   seek(t: number): void;
   /** Double-clic sur un mot : corriger le texte de la sélection. */
   onEdit(): void;
+  /** Correction en cours : la sélection devient un champ, sur place. */
+  editing: boolean;
+  /** Fin de la correction : le nouveau texte, ou null (annulée). */
+  onCorrect(text: string | null): void;
   /** Clic sur une fin de sous-titre « | » : la retirer. */
   onRemoveBreak(i: number): void;
 }
@@ -37,7 +41,7 @@ export const secs = (v: number) => `${v.toFixed(v < 10 ? 2 : 1).replace(".", ","
  * Mots : glisser = sélectionner (la bande du bas et la colonne de droite l'éditent) ; clic = aller au mot ;
  * Maj+clic = étendre la sélection.
  */
-export function Document({ project, cuts, time, selected, filter, showDeleted, onSelectCut, sel, onSel, seek, onEdit, onRemoveBreak }: Props) {
+export function Document({ project, cuts, time, selected, filter, showDeleted, onSelectCut, sel, onSel, seek, onEdit, onRemoveBreak, editing, onCorrect }: Props) {
   // Sélection au glissé : ancre au mousedown, extension au survol tant que le bouton est enfoncé.
   const drag = useRef<{ anchor: number; moved: boolean } | null>(null);
   useEffect(() => {
@@ -173,7 +177,13 @@ export function Document({ project, cuts, time, selected, filter, showDeleted, o
               {!lastInSel && " "}
             </Fragment>
           );
-        }), items, sel)}
+        }), items, sel, editing && sel ? (
+          <InlineEdit
+            key="edit"
+            initial={project.words.slice(sel[0], sel[1] + 1).map((w) => w.text.trim()).join(" ")}
+            onDone={onCorrect}
+          />
+        ) : null)}
       </div>
     </div>
   );
@@ -183,7 +193,7 @@ export function Document({ project, cuts, time, selected, filter, showDeleted, o
  * Regroupe les éléments rendus de la sélection dans UNE boîte (bordure et fond d'accent), comme les
  * marqueurs de coupe : on voit d'un coup d'œil ce qui est sélectionné. La boîte suit les retours à la ligne.
  */
-function groupSelection(nodes: React.ReactNode[], items: ({ type: "word"; i: number } | { type: "cut" })[], sel: [number, number] | null) {
+function groupSelection(nodes: React.ReactNode[], items: ({ type: "word"; i: number } | { type: "cut" })[], sel: [number, number] | null, edit: React.ReactNode) {
   if (!sel) return nodes;
   const out: React.ReactNode[] = [];
   let box: React.ReactNode[] = [];
@@ -194,15 +204,33 @@ function groupSelection(nodes: React.ReactNode[], items: ({ type: "word"; i: num
     else out.push(nodes[k]);
     if (it.type === "word" && it.i === sel[1] && inside) {
       inside = false;
-      out.push(
-        <span key="selection" className="selbox">
-          {box}
-        </span>,
-        " ",
-      );
+      out.push(edit ?? <span key="selection" className="selbox">{box}</span>, " ");
       box = [];
     }
   });
   if (box.length) out.push(<span key="selection" className="selbox">{box}</span>);
   return out;
+}
+
+/** Correction sur place : la sélection devient un champ. Entrée valide, Échap ou clic ailleurs annule. */
+function InlineEdit({ initial, onDone }: { initial: string; onDone(text: string | null): void }) {
+  const [draft, setDraft] = useState(initial);
+  return (
+    <input
+      autoFocus
+      aria-label="Texte corrigé"
+      className="rounded-md border-[1.5px] border-accent bg-bg px-1 font-[inherit] text-[17px] outline-none"
+      style={{ width: `${Math.max(3, draft.length + 1)}ch` }}
+      value={draft}
+      onFocus={(e) => e.currentTarget.select()}
+      onChange={(e) => setDraft(e.target.value)}
+      onMouseDown={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        e.stopPropagation();
+        if (e.key === "Enter") onDone(draft.trim() && draft.trim() !== initial ? draft : null);
+        if (e.key === "Escape") onDone(null);
+      }}
+      onBlur={() => onDone(null)}
+    />
+  );
 }

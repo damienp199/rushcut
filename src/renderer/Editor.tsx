@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { keptBounds } from "../core/bounds";
 import { cutList, type Cut } from "../core/cutlist";
+import { correctText } from "../core/editing";
 import { isEnhanced, playbackSource, type Project } from "../core/project";
 import { FPS } from "../core/style";
 import { montageKey, outputDuration, segments, toOutput } from "../core/timeline";
@@ -384,14 +385,12 @@ export function Editor({ initial, title, listOpen, onToggleList, onRendered }: P
                 project={project}
                 sel={sel}
                 cut={cut}
-                update={update}
                 onRemove={remove}
                 onRestore={restore}
                 onAccept={accept}
                 onHold={hold}
                 onToggleEmphasis={toggleEmphasis}
                 onToggleBreak={toggleBreak}
-                editing={editing}
                 onEditing={setEditing}
                 filter={filter}
                 onFilter={setFilter}
@@ -413,6 +412,11 @@ export function Editor({ initial, title, listOpen, onToggleList, onRendered }: P
                 onSel={selectWords}
                 seek={(t) => preview.current?.seek(t)}
                 onEdit={() => setEditing(true)}
+                editing={editing}
+                onCorrect={(text) => {
+                  setEditing(false);
+                  if (text && sel) update((p) => (correctText(p, sel[0], sel[1], text), p));
+                }}
                 onRemoveBreak={(i) => update((p) => ((p.words[i]!.breakAfter = false), p))}
               />
               <div className="pt-3">

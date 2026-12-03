@@ -1,6 +1,4 @@
-import { useEffect, useState } from "react";
 import type { Cut } from "../core/cutlist";
-import { correctText } from "../core/editing";
 import type { Project } from "../core/project";
 import { kindLabel, type CutFilter } from "./Document";
 
@@ -9,15 +7,13 @@ interface Props {
   sel: [number, number] | null;
   /** Passage retiré concerné : celui cliqué, ou celui qui contient la sélection. */
   cut: Cut | null;
-  update(fn: (p: Project) => Project): void;
   onRemove(): void;
   onRestore(range: [number, number]): void;
   onAccept(cut: Cut): void;
   onHold(cut: Cut, hold: boolean): void;
   onToggleEmphasis(): void;
   onToggleBreak(): void;
-  /** Correction du texte en cours (✎ ou double-clic sur un mot). */
-  editing: boolean;
+  /** ✎ : corriger le texte de la sélection, sur place dans le transcript. */
   onEditing(v: boolean): void;
   filter: CutFilter;
   onFilter(f: CutFilter): void;
@@ -127,9 +123,7 @@ export function TextToolbar(props: Props) {
 
   return (
     <div className="flex min-h-[47px] flex-wrap items-center gap-2 border-b border-line px-4 py-2">
-      {props.editing && sel ? (
-        <Correction project={project} sel={sel} update={props.update} onDone={() => props.onEditing(false)} />
-      ) : (
+      {(
         <>
           {main}
           <span className="mx-1 h-5 w-px bg-line" />
@@ -176,37 +170,5 @@ export function TextToolbar(props: Props) {
         </button>
       </span>
     </div>
-  );
-}
-
-/** Correction du texte de la sélection, à la place des outils : Entrée valide, Échap annule. Le son ne change pas. */
-function Correction({ project, sel, update, onDone }: { project: Project; sel: [number, number]; update: Props["update"]; onDone(): void }) {
-  const [a, b] = sel;
-  const text = project.words.slice(a, b + 1).map((w) => w.text.trim()).join(" ");
-  const [draft, setDraft] = useState(text);
-  useEffect(() => setDraft(text), [text]);
-  const save = () => {
-    if (draft.trim() && draft.trim() !== text) update((p) => (correctText(p, a, b, draft), p));
-    onDone();
-  };
-  return (
-    <span className="flex min-w-[320px] flex-1 items-center gap-2">
-      <input
-        autoFocus
-        className="field h-[30px] flex-1 text-[15px]"
-        aria-label="Texte corrigé"
-        value={draft}
-        onChange={(e) => setDraft(e.target.value)}
-        onKeyDown={(e) => {
-          e.stopPropagation();
-          if (e.key === "Enter") save();
-          if (e.key === "Escape") onDone();
-        }}
-        onBlur={onDone}
-      />
-      <button className="btn h-[30px]" onMouseDown={(e) => e.preventDefault()} onClick={save} title="Entrée">
-        OK
-      </button>
-    </span>
   );
 }
