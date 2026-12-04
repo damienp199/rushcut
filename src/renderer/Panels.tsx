@@ -54,10 +54,10 @@ export function ExportBox({ status, onExport, onSeek }: { status: ProjectStatus;
       )}
       {t?.erreur && <pre className="m-0 max-h-40 overflow-auto whitespace-pre-wrap text-xs text-accent">{t.erreur}</pre>}
       {issues.length > 0 && (
-        <div className="flex flex-col gap-1 rounded-md bg-[rgba(244,162,97,0.12)] px-2.5 py-2 text-xs">
+        <div className="flex flex-col gap-1 rounded-md bg-warning-soft px-2.5 py-2 text-xs">
           <span className="font-semibold">Mots introuvables</span>
           {issues.map((i) => (
-            <button key={i.at} className="self-start text-left underline decoration-[rgba(0,0,0,0.3)]" onClick={() => i.sourceAt !== undefined && onSeek(i.sourceAt)}>
+            <button key={i.at} className="self-start text-left underline decoration-underline" onClick={() => i.sourceAt !== undefined && onSeek(i.sourceAt)}>
               {fmt(i.at)} — « {i.missing.join(" ")} »
             </button>
           ))}

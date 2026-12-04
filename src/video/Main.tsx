@@ -67,6 +67,12 @@ function shotScale(seg: Segment, t: number, zoomScale: number): number {
   return (seg.zoomed ? zoomScale : 1) * drift;
 }
 
+/**
+ * Un play() refusé (ex. saut en arrière de la boucle) : Remotion couperait le son de la vidéo pour de bon.
+ * Electron n'a pas de restriction d'autoplay : on ignore, la synchro suivante relance la lecture avec le son.
+ */
+const keepSound = () => {};
+
 /** Montage continu : une seule vidéo, le cadrage change à chaque plan. */
 function Continuous({ src, segs, zoomScale }: { src: string; segs: Segment[]; zoomScale: number }) {
   const frame = useCurrentFrame();
@@ -75,7 +81,7 @@ function Continuous({ src, segs, zoomScale }: { src: string; segs: Segment[]; zo
   const scale = seg ? shotScale(seg, t, zoomScale) : 1;
   return (
     <AbsoluteFill style={{ overflow: "hidden" }}>
-      <OffthreadVideo src={src} style={{ width: "100%", height: "100%", objectFit: "cover", transform: `scale(${scale})` }} />
+      <OffthreadVideo src={src} onAutoPlayError={keepSound} style={{ width: "100%", height: "100%", objectFit: "cover", transform: `scale(${scale})` }} />
     </AbsoluteFill>
   );
 }
@@ -89,6 +95,7 @@ function Shot(props: { seg: Segment; srcFrom: number; frames: number; src: strin
     <AbsoluteFill style={{ overflow: "hidden" }}>
       <OffthreadVideo
         src={src}
+        onAutoPlayError={keepSound}
         startFrom={srcFrom}
         endAt={srcFrom + frames}
         style={{ width: "100%", height: "100%", objectFit: "cover", transform: `scale(${scale})` }}

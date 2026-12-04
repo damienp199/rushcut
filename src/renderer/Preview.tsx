@@ -56,11 +56,13 @@ export const Preview = forwardRef<PreviewHandle, Props>(function Preview({ proje
       clearTimeout(stopTimer.current);
       const was = loopRange.current;
       loopRange.current = range;
-      if (!range) return was ? p.pause() : undefined;
+      // Couper la boucle ne coupe pas la lecture.
+      if (!range) return;
       // Un réglage pendant la boucle ne la relance pas : il s'entend au tour suivant.
       if (was && p.isPlaying()) return;
-      p.seekTo(Math.max(0, Math.round(range.from * FPS)));
-      p.play();
+      // Activer la boucle ne lance pas la lecture : hors de l'intervalle, on se place à son début.
+      const f = p.getCurrentFrame();
+      if (f < Math.round(range.from * FPS) || f >= Math.round(range.to * FPS)) p.seekTo(Math.max(0, Math.round(range.from * FPS)));
     },
     playing: () => player.current?.isPlaying() ?? false,
   }));

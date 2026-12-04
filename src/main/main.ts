@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, Notification, screen, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, Notification, screen, shell } from "electron";
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync, watch, type FSWatcher } from "node:fs";
 import { join } from "node:path";
@@ -167,7 +167,8 @@ app.whenReady().then(() => {
     maximizable: true,
     fullscreenable: true,
     title: "Rushcut",
-    backgroundColor: "#ffffff",
+    // Fond avant le chargement de l'interface : --bg de renderer/styles.css.
+    backgroundColor: nativeTheme.shouldUseDarkColors ? "#1e1e1e" : "#ffffff",
     titleBarStyle: "hiddenInset",
     webPreferences: { preload: join(__dirname, "preload.cjs") },
   });

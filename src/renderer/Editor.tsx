@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { keptBounds } from "../core/bounds";
+import { keepPause, keptBounds } from "../core/bounds";
 import { cutList, type Cut } from "../core/cutlist";
 import { correctText } from "../core/editing";
 import type { Project } from "../core/project";
@@ -220,13 +220,16 @@ export function Editor({ initial, title, listOpen, onToggleList, status }: Props
     if (loop) return preview.current?.toggle();
     if (range) preview.current?.playRange(range.from, range.to + 0.1);
   };
+  // Cliquer ailleurs casse la boucle (la lecture continue).
   const selectCut = (k: string) => {
+    setLoop(false);
     setSelected(k);
     const c = cuts.find((x) => x.key === k);
     setSel(c?.words ?? null);
     if (c) preview.current?.seek(Math.max(0, c.start - 1));
   };
   const selectWords = (s: [number, number] | null) => {
+    setLoop(false);
     setSel(s);
     setSelected(null);
   };
@@ -246,11 +249,7 @@ export function Editor({ initial, title, listOpen, onToggleList, status }: Props
     });
   const hold = (c: Cut, on: boolean) =>
     update((p) => {
-      const w = p.words[c.left];
-      if (w) {
-        if (on) w.hold = "user";
-        else delete w.hold;
-      }
+      keepPause(p, c.left, c.right, on);
       return p;
     });
 
@@ -356,6 +355,7 @@ export function Editor({ initial, title, listOpen, onToggleList, status }: Props
                 sel={sel}
                 onSel={selectWords}
                 seek={(t) => preview.current?.seek(t)}
+                onDragSel={() => setLoop(true)}
                 onEdit={() => setEditing(true)}
                 editing={editing}
                 onCorrect={(text) => {

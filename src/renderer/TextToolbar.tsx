@@ -83,7 +83,7 @@ export function TextToolbar(props: Props) {
           {whole ? `Remettre ${count > 1 ? `ces ${count} mots` : "ce mot"}` : "Remettre"}
         </button>
         {whole && (
-          <button className="text-muted underline decoration-[rgba(0,0,0,0.25)]" onClick={() => props.onRestore(whole)}>
+          <button className="text-muted underline decoration-underline" onClick={() => props.onRestore(whole)}>
             tout le passage
           </button>
         )}

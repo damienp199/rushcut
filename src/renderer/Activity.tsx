@@ -39,7 +39,7 @@ function Popover({ button, children, label }: { button: (open: () => void) => Re
     <div ref={ref} className="no-drag relative">
       {button(() => setOpen((o) => !o))}
       {open && (
-        <div role="dialog" aria-label={label} className="absolute top-8 left-0 z-20 w-80 rounded-lg border border-line bg-bg p-1.5 shadow-[0_10px_40px_rgba(0,0,0,0.18)]">
+        <div role="dialog" aria-label={label} className="absolute top-8 left-0 z-20 w-80 rounded-lg border border-line bg-bg p-1.5 shadow-pop">
           {children}
         </div>
       )}

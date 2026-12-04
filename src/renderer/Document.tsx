@@ -16,6 +16,8 @@ interface Props {
   sel: [number, number] | null;
   onSel(sel: [number, number] | null): void;
   seek(t: number): void;
+  /** Fin d'un glisser sur plusieurs mots : boucler la sélection. */
+  onDragSel(): void;
   /** Double-clic sur un mot : corriger le texte de la sélection. */
   onEdit(): void;
   /** Correction en cours : la sélection devient un champ, sur place. */
@@ -38,14 +40,20 @@ export const secs = (v: number) => `${v.toFixed(v < 10 ? 2 : 1).replace(".", ","
 /**
  * Le document : la transcription, où chaque coupe est un marqueur compact (« ✂ tic · 0,35 s ») qu'on
  * sélectionne pour la régler. Le texte coupé reste consultable (interrupteur « Afficher le texte coupé »).
- * Mots : glisser = sélectionner (la bande du bas et la colonne de droite l'éditent) ; clic = aller au mot ;
- * Maj+clic = étendre la sélection.
+ * Mots : glisser = sélectionner et boucler (la bande du bas et la colonne de droite l'éditent) ; clic = aller au
+ * mot ; Maj+clic = étendre la sélection.
  */
-export function Document({ project, cuts, time, selected, filter, showDeleted, onSelectCut, sel, onSel, seek, onEdit, onRemoveBreak, editing, onCorrect }: Props) {
+export function Document({ project, cuts, time, selected, filter, showDeleted, onSelectCut, sel, onSel, seek, onDragSel, onEdit, onRemoveBreak, editing, onCorrect }: Props) {
   // Sélection au glissé : ancre au mousedown, extension au survol tant que le bouton est enfoncé.
-  const drag = useRef<{ anchor: number; moved: boolean } | null>(null);
+  const drag = useRef<{ anchor: number; last: number } | null>(null);
+  const onDragSelRef = useRef(onDragSel);
+  onDragSelRef.current = onDragSel;
   useEffect(() => {
-    const up = () => (drag.current = null);
+    const up = () => {
+      const d = drag.current;
+      drag.current = null;
+      if (d && d.last !== d.anchor) onDragSelRef.current();
+    };
     window.addEventListener("mouseup", up);
     return () => window.removeEventListener("mouseup", up);
   }, []);
@@ -64,6 +72,9 @@ export function Document({ project, cuts, time, selected, filter, showDeleted, o
     // Un blanc s'affiche juste après le mot gardé qui le précède.
     const pauses = new Map(cuts.filter((c) => c.kind === "pause").map((c) => [c.left, c]));
     const out: ({ type: "word"; i: number; cut?: Cut } | { type: "cut"; cut: Cut; tag?: boolean })[] = [];
+    // Blanc avant le premier mot gardé.
+    const lead = pauses.get(-1);
+    if (lead) out.push({ type: "cut", cut: lead });
     for (let i = 0; i < project.words.length; i++) {
       const c = wordCut.get(i);
       if (c) {
@@ -145,20 +156,20 @@ export function Document({ project, cuts, time, selected, filter, showDeleted, o
                     onSel([Math.min(sel[0], i), Math.max(sel[1], i)]);
                     return;
                   }
-                  drag.current = { anchor: i, moved: false };
+                  drag.current = { anchor: i, last: i };
                   onSel([i, i]);
                   seek(w.start);
                 }}
                 onMouseEnter={() => {
                   const d = drag.current;
                   if (!d) return;
-                  d.moved = true;
+                  d.last = i;
                   onSel([Math.min(d.anchor, i), Math.max(d.anchor, i)]);
                 }}
                 onDoubleClick={() => (onSel([i, i]), onEdit())}
                 data-word={i}
                 className={`cursor-text rounded-[2px] ${cutCls} ${w.emphasis && !w.cut ? "font-bold text-success" : ""} ${w.recovered ? "italic text-recovered underline decoration-dotted" : ""} ${
-                  inSel ? "" : i === activeWord ? "bg-[rgba(233,196,106,0.45)]" : "hover:bg-hover"
+                  inSel ? "" : i === activeWord ? "bg-highlight" : "hover:bg-hover"
                 }`}
               >
                 {label}

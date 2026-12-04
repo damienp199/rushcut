@@ -232,7 +232,7 @@ export function Cadrage(props: Props) {
           </svg>
           Écouter <Kbd>Espace</Kbd>
         </button>
-        <button className={`btn h-[30px] ${loop ? "border-accent bg-accent-soft" : ""}`} aria-pressed={loop} onClick={onToggleLoop}>
+        <button className={`btn h-[30px] ${loop ? "btn-primary" : ""}`} aria-pressed={loop} onClick={onToggleLoop}>
           <Icon d={LOOP} />
           Boucle <Kbd>⌘L</Kbd>
         </button>

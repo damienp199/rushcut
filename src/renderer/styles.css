@@ -22,6 +22,13 @@
   --info-soft: rgba(58, 107, 126, 0.1);
   --success: #2a9d8f;
   --warning: #f4a261;
+  --warning-soft: rgba(244, 162, 97, 0.12);
+  --highlight: rgba(233, 196, 106, 0.45);
+  --focus: rgba(231, 111, 81, 0.6);
+  --underline: rgba(0, 0, 0, 0.25);
+  --knob: #fdfdff;
+  --knob-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --popover-shadow: 0 10px 40px rgba(0, 0, 0, 0.18);
   --recovered: #6d4fb3;
   --wave: #606264;
   --wave-cut: #babbbc;
@@ -41,6 +48,7 @@
     --info: #7fb3c6;
     --info-soft: rgba(127, 179, 198, 0.12);
     --recovered: #b9a3ef;
+    --underline: rgba(255, 255, 255, 0.25);
     --wave: #a3a5a6;
     --wave-cut: #4a4c4d;
     --video: #111213;
@@ -64,6 +72,10 @@
   --color-info-soft: var(--info-soft);
   --color-success: var(--success);
   --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-highlight: var(--highlight);
+  --color-underline: var(--underline);
+  --shadow-pop: var(--popover-shadow);
   --color-recovered: var(--recovered);
   --color-video: var(--video);
 }
@@ -79,7 +91,7 @@ body {
 /* Zones de déplacement de la fenêtre : tout le fond de l'en-tête ; les contrôles restent cliquables. */
 .drag { -webkit-app-region: drag; }
 .drag :is(button, a, input, select, textarea, [role="tab"], [role="switch"]), .no-drag { -webkit-app-region: no-drag; }
-:focus-visible { outline: 2px solid rgba(231, 111, 81, 0.6); outline-offset: -1px; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: -1px; }
 
 /* Boutons Paradigm */
 .btn { font: inherit; font-weight: 500; color: var(--text); background: var(--bg-raised); border: 1px solid var(--border); border-radius: 6px; padding: 4px 10px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
@@ -102,7 +114,7 @@ body {
 
 /* Interrupteur */
 .switch { position: relative; width: 36px; height: 20px; padding: 0; border: 0; border-radius: 999px; background: var(--border); transition: background 0.15s ease; cursor: pointer; flex: none; }
-.switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fdfdff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25); transition: transform 0.15s ease; }
+.switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--knob); box-shadow: var(--knob-shadow); transition: transform 0.15s ease; }
 .switch[aria-checked="true"] { background: var(--accent); }
 .switch[aria-checked="true"]::after { transform: translateX(16px); }
 
@@ -118,5 +130,5 @@ body {
 .chip:hover { background: var(--hover); color: var(--text); }
 .chip[data-ai="true"] { border-style: dashed; border-color: var(--info); color: var(--info); background: var(--info-soft); }
 .chip[data-inactive="true"] { border-style: dotted; background: transparent; }
-.chip[aria-current="true"] { outline: 2px solid rgba(231, 111, 81, 0.6); outline-offset: 1px; color: var(--text); }
+.chip[aria-current="true"] { outline: 2px solid var(--focus); outline-offset: 1px; color: var(--text); }
 

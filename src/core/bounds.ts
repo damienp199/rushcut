@@ -198,3 +198,24 @@ export function closeSilence(p: Project, i: number, edge: "start" | "end"): bool
   p.words[b]!.startOffset = Math.round((x - auto[b]!.start) * 1000);
   return true;
 }
+
+/**
+ * Garde (ou retire à nouveau) le blanc entre deux mots gardés voisins left et right (-1 / words.length aux
+ * extrémités). Garder rend tout le passage : les frontières réglées à la main de ce côté reviennent à zéro, et
+ * aux extrémités le premier / dernier mot s'étend jusqu'au bord de la vidéo.
+ */
+export function keepPause(p: Project, left: number, right: number, on: boolean): void {
+  const w = p.words[left];
+  if (!on) {
+    if (w) delete w.hold;
+    return;
+  }
+  const auto = autoBounds(p);
+  if (w) {
+    w.hold = "user";
+    w.endOffset = 0;
+  } else if (p.words[right]) p.words[right]!.startOffset = -Math.round(auto[right]!.start * 1000);
+  const r = p.words[right];
+  if (r && w) r.startOffset = 0;
+  else if (w) w.endOffset = Math.round((p.duration - auto[left]!.end) * 1000);
+}

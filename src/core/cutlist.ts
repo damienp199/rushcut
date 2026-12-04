@@ -30,7 +30,8 @@ export interface Cut {
   after: string;
 }
 
-const MIN_CUT = 0.05;
+/** Même seuil que core/timeline.ts : tout ce que la vidéo retire est listé. */
+const MIN_CUT = 0.005;
 
 /** Toutes les coupes du projet, dans l'ordre de la vidéo (blancs gardés compris, inactifs). */
 export function cutList(p: Project): Cut[] {
@@ -54,18 +55,18 @@ export function cutList(p: Project): Cut[] {
     const end = k >= n ? p.duration : bounds[k]!.start;
     const around = { left: i, right: k, before: textAround(i, -1), after: textAround(k, 1) };
     if (k === i + 1) {
-      if (i >= 0 && k < n) {
-        const w = p.words[i]!;
-        if (w.hold) {
-          // Blanc gardé : on montre ce qui serait retiré sans le « hold ».
-          const free = autoBounds({ ...p, words: p.words.map((x, j) => (j === i ? { ...x, hold: undefined } : x)) });
-          const s = free[i]!.end + w.endOffset / 1000;
-          const e = free[k]!.start + p.words[k]!.startOffset / 1000;
-          if (p.words[k]!.start - w.end >= NATURAL_PAUSE && e - s > MIN_CUT)
-            out.push({ key: `g${i}`, kind: "pause", family: "pause", by: w.hold === "claude" ? "claude" : "manuel", active: false, text: "", reason: w.hold === "claude" ? "Pause gardée par Claude pour le rythme." : "", start: s, end: e, ...around });
-        } else if (end - start > MIN_CUT) {
-          out.push({ key: `g${i}`, kind: "pause", family: "pause", by: "auto", active: true, text: "", reason: "", start, end, ...around });
-        }
+      // Tout passage retiré entre deux mots gardés (ou aux extrémités) a son marqueur, si court soit-il :
+      // sinon la vidéo saute sans qu'on voie pourquoi. Un blanc gardé entier est montré inactif.
+      const w = p.words[i];
+      if (end - start > MIN_CUT) {
+        out.push({ key: `g${i}`, kind: "pause", family: "pause", by: "auto", active: true, text: "", reason: "", start, end, ...around });
+      } else if (w?.hold && k < n) {
+        // Blanc gardé : on montre ce qui serait retiré sans le « hold ».
+        const free = autoBounds({ ...p, words: p.words.map((x, j) => (j === i ? { ...x, hold: undefined } : x)) });
+        const s = free[i]!.end + w.endOffset / 1000;
+        const e = free[k]!.start + p.words[k]!.startOffset / 1000;
+        if (p.words[k]!.start - w.end >= NATURAL_PAUSE && e - s > MIN_CUT)
+          out.push({ key: `g${i}`, kind: "pause", family: "pause", by: w.hold === "claude" ? "claude" : "manuel", active: false, text: "", reason: w.hold === "claude" ? "Pause gardée par Claude pour le rythme." : "", start: s, end: e, ...around });
       }
     } else {
       // Mots retirés entre i et k, groupés par origine (même type et même raison).
