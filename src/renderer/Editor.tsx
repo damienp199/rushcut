@@ -12,7 +12,7 @@ import { Document } from "./Document";
 import { ClaudeBar } from "./ClaudeBar";
 import { CommandBar } from "./CommandBar";
 import { MiniCarte } from "./MiniCarte";
-import { ExportBox } from "./Panels";
+import { ExportButton } from "./Panels";
 import { Preview, type PreviewHandle } from "./Preview";
 import { TextToolbar } from "./TextToolbar";
 
@@ -28,7 +28,7 @@ interface Props {
 }
 
 /**
- * L'écran de montage. À gauche, l'aperçu et l'export ; au centre l'accroche et le texte, puis la forme d'onde (frontières des mots) ; tout en bas, la barre de commandes unique (lecture,
+ * L'écran de montage. Exporter en haut à droite ; à gauche, l'aperçu ; au centre l'accroche et le texte, puis la forme d'onde (frontières des mots) ; tout en bas, la barre de commandes unique (lecture,
  * texte, son, Claude).
  */
 export function Editor({ initial, nav, status }: Props) {
@@ -314,6 +314,9 @@ export function Editor({ initial, nav, status }: Props) {
               <path d="m15 14 5-5-5-5" /><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13" />
             </svg>
           </button>
+          <span className="ml-2">
+            <ExportButton status={status} onExport={() => api.exportVideo(project)} />
+          </span>
         </div>
       </header>
 
@@ -328,7 +331,6 @@ export function Editor({ initial, nav, status }: Props) {
                 </div>
               )}
             </div>
-            <ExportBox status={status} onExport={() => api.exportVideo(project)} />
           </section>
           <div className="flex min-w-0 flex-1 flex-col">
             <Document

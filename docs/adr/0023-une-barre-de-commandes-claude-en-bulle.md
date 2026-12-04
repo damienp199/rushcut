@@ -1,6 +1,6 @@
 # Une seule barre de commandes en bas ; Claude répond en bulle
 
-Toutes les actions vivent dans une barre en bas de l'écran, en groupes : lecture (▶, temps, durée retirée, vitesse, original), texte (retirer / remettre, mot clé, fin de sous-titre, corriger, fusionner), son (frontières automatiques), Claude. Icônes seules, libellé et raccourci en infobulle. Claude n'a plus de colonne : un champ dans la barre, et sa dernière réponse en bulle au-dessus (clic : l'historique). L'accroche s'écrit en titre du texte, la colonne de gauche ne garde que l'aperçu et l'export. Le texte et la forme d'onde prennent toute la largeur.
+Toutes les actions vivent dans une barre en bas de l'écran, en groupes : lecture (▶, temps, durée retirée, vitesse, original), texte (retirer / remettre, mot clé, fin de sous-titre, corriger, fusionner), son (frontières automatiques), Claude. Icônes seules, libellé et raccourci en infobulle. Claude n'a plus de colonne : un champ dans la barre, et sa dernière réponse en bulle au-dessus (clic : l'historique). L'accroche s'écrit en titre du texte, la colonne de gauche ne garde que l'aperçu ; Exporter, l'action qui termine le montage, est en haut à droite de l'en-tête. Le texte et la forme d'onde prennent toute la largeur.
 
 ## Considered Options
 
