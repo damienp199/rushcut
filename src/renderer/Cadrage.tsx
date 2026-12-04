@@ -25,8 +25,8 @@ interface Props {
   isPlaying: boolean;
   /** Temps de lecture et durée retirée, à côté de ▶. */
   clock: ReactNode;
+  /** Plusieurs mots sélectionnés : la lecture boucle sur eux (crochet au-dessus de la forme d'onde). */
   loop: boolean;
-  onToggleLoop(): void;
   rate: number;
   onRate(r: number): void;
   /** Position de lecture (temps source) : la tête de lecture suit l'écoute. */
@@ -37,7 +37,7 @@ interface Props {
   /** Portion de la vidéo brute affichée, partagée avec la mini-carte. */
   view: View;
   onView: Dispatch<SetStateAction<View>>;
-  /** La vue suit la lecture ; zoomer ou défiler à la main la décroche, recadrer ou « Écouter » la raccroche. */
+  /** La vue suit la lecture ; zoomer ou défiler à la main la décroche, recadrer ou ▶ la raccroche. */
   follow: { current: boolean };
   /** La mini-carte, posée juste au-dessus de la forme d'onde. */
   map: ReactNode;
@@ -51,7 +51,6 @@ const Icon = ({ d, size = 15 }: { d: string[]; size?: number }) => (
   </svg>
 );
 const UNDO = ["M3 12a9 9 0 1 0 3-6.7L3 8", "M3 3v5h5"];
-const LOOP = ["m17 2 4 4-4 4", "M3 11v-1a4 4 0 0 1 4-4h14", "m7 22-4-4 4-4", "M21 13v1a4 4 0 0 1-4 4H3"];
 
 const UNFOLD = ["M16 12h6", "M8 12H2", "M12 2v2", "M12 8v2", "M12 14v2", "M12 20v2", "m19 15 3-3-3-3", "m5 9-3 3 3 3"];
 const FOLD = ["M2 12h6", "M22 12h-6", "M12 2v2", "M12 8v2", "M12 14v2", "M12 20v2", "m19 9-3 3 3 3", "m5 15 3-3-3-3"];
@@ -59,13 +58,13 @@ const fmtMs = (v: number) => (v === 0 ? "±0 ms" : `${v > 0 ? "+" : "−"}${Math
 
 /**
  * Le cadrage : l'audio de la vidéo brute, recadré sur chaque sélection ; ⌘+ / ⌘− ou pincement pour zoomer,
- * deux doigts pour défiler, ⇧Z pour recadrer, ⌥ + molette pour l'amplitude. La seule commande de lecture de l'écran (▶, temps, boucle ⌘L,
+ * deux doigts pour défiler, ⇧Z pour recadrer, ⌥ + molette pour l'amplitude. La seule commande de lecture de l'écran (▶, temps,
  * vitesse L), puis la forme
  * d'onde où chaque mot est un bloc entre deux frontières. Tout ce qui est hors d'un bloc est retiré ; on déplace une frontière à la
  * souris, ou avec ← → au clavier (Maj : une image).
  */
 export function Cadrage(props: Props) {
-  const { project, target, update, loop, onToggleLoop, rate, onRate, view, onView } = props;
+  const { project, target, update, loop, rate, onRate, view, onView } = props;
   const duration = project.duration;
   const words = project.words;
   const n = words.length;
@@ -238,16 +237,7 @@ export function Cadrage(props: Props) {
           </svg>
         </button>
         <span className="ml-1.5 flex items-center gap-1.5 whitespace-nowrap">{props.clock}</span>
-        <button
-          className="btn btn-icon toggle ml-auto"
-          aria-pressed={loop}
-          aria-label="Boucle (⌘L)"
-          title="Boucle (⌘L)"
-          onClick={onToggleLoop}
-        >
-          <Icon d={LOOP} size={16} />
-        </button>
-        <button className="btn btn-icon toggle text-xs font-semibold" aria-pressed={rate === 2} aria-label="Vitesse ×2 (L)" title="Vitesse ×2 (L)" onClick={() => onRate(rate === 2 ? 1 : 2)}>
+        <button className="btn btn-icon toggle ml-auto text-xs font-semibold" aria-pressed={rate === 2} aria-label="Vitesse ×2 (L)" title="Vitesse ×2 (L)" onClick={() => onRate(rate === 2 ? 1 : 2)}>
           ×{rate}
         </button>
         {cursors.length > 0 && (

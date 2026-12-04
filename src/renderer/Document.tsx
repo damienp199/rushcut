@@ -13,8 +13,6 @@ interface Props {
   sel: [number, number] | null;
   onSel(sel: [number, number] | null): void;
   seek(t: number): void;
-  /** Fin d'un glisser sur plusieurs mots : boucler la sélection. */
-  onDragSel(): void;
   /** Double-clic sur un mot : corriger le texte de la sélection. */
   onEdit(): void;
   /** Correction en cours : la sélection devient un champ, sur place. */
@@ -40,16 +38,12 @@ export const secs = (v: number) => `${v.toFixed(v < 10 ? 2 : 1).replace(".", ","
  * Mots : glisser = sélectionner et boucler (la bande du bas et la colonne de droite l'éditent) ; clic = aller au
  * mot ; Maj+clic = étendre la sélection.
  */
-export function Document({ project, cuts, time, selected, showDeleted, onSelectCut, sel, onSel, seek, onDragSel, onEdit, onRemoveBreak, editing, onCorrect }: Props) {
+export function Document({ project, cuts, time, selected, showDeleted, onSelectCut, sel, onSel, seek, onEdit, onRemoveBreak, editing, onCorrect }: Props) {
   // Sélection au glissé : ancre au mousedown, extension au survol tant que le bouton est enfoncé.
   const drag = useRef<{ anchor: number; last: number } | null>(null);
-  const onDragSelRef = useRef(onDragSel);
-  onDragSelRef.current = onDragSel;
   useEffect(() => {
     const up = () => {
-      const d = drag.current;
       drag.current = null;
-      if (d && d.last !== d.anchor) onDragSelRef.current();
     };
     window.addEventListener("mouseup", up);
     return () => window.removeEventListener("mouseup", up);
@@ -187,7 +181,13 @@ export function Document({ project, cuts, time, selected, showDeleted, onSelectC
             initial={project.words.slice(sel[0], sel[1] + 1).map((w) => w.text.trim()).join(" ")}
             onDone={onCorrect}
           />
-        ) : null)}
+        ) : null, (edge, e) => {
+          // Poignée : l'autre bout de la sélection devient l'ancre, le glissé étend ce côté-ci.
+          e.preventDefault();
+          e.stopPropagation();
+          if (!sel) return;
+          drag.current = edge === "start" ? { anchor: sel[1], last: sel[0] } : { anchor: sel[0], last: sel[1] };
+        })}
       </div>
     </div>
   );
@@ -196,17 +196,36 @@ export function Document({ project, cuts, time, selected, showDeleted, onSelectC
 /**
  * Regroupe les éléments rendus de la sélection dans UNE boîte (bordure et fond d'accent), comme les
  * marqueurs de coupe : on voit d'un coup d'œil ce qui est sélectionné. La boîte suit les retours à la ligne.
+ * Une poignée à chaque bout : la tirer étend ou réduit la sélection de ce côté.
  */
 function groupSelection(
   nodes: React.ReactNode[],
   items: ({ type: "word"; i: number } | { type: "cut"; cut: Cut })[],
   sel: [number, number] | null,
   edit: React.ReactNode,
+  onHandle: (edge: "start" | "end", e: React.MouseEvent) => void,
 ) {
   if (!sel) return nodes;
   // Un marqueur qui remplace des mots retirés couvre ces mots : la sélection reste visible après « Retirer ».
   const covers = (it: (typeof items)[number], i: number) =>
     it.type === "word" ? it.i === i : !!it.cut.words && i >= it.cut.words[0] && i <= it.cut.words[1];
+  const handle = (edge: "start" | "end") => (
+    <span
+      key={`handle-${edge}`}
+      className="selhandle"
+      data-edge={edge}
+      aria-hidden="true"
+      title={edge === "start" ? "Étendre vers la gauche" : "Étendre vers la droite"}
+      onMouseDown={(e) => onHandle(edge, e)}
+    />
+  );
+  const wrap = (box: React.ReactNode[]) => (
+    <span key="selection" className="selbox">
+      {handle("start")}
+      {box}
+      {handle("end")}
+    </span>
+  );
   const out: React.ReactNode[] = [];
   let box: React.ReactNode[] = [];
   let inside = false;
@@ -216,11 +235,11 @@ function groupSelection(
     else out.push(nodes[k]);
     if (inside && covers(it, sel[1])) {
       inside = false;
-      out.push(edit ?? <span key="selection" className="selbox">{box}</span>, " ");
+      out.push(edit ?? wrap(box), " ");
       box = [];
     }
   });
-  if (box.length) out.push(<span key="selection" className="selbox">{box}</span>);
+  if (box.length) out.push(wrap(box));
   return out;
 }
 

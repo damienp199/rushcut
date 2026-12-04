@@ -9,8 +9,6 @@ export interface PreviewHandle {
   /** Aller à un instant de la vidéo source. */
   seek(t: number): void;
   toggle(): void;
-  /** Joue la vidéo montée entre deux instants de sortie (s), puis s'arrête : « Écouter ». */
-  playRange(from: number, to: number): void;
   /** Rejoue en continu un intervalle de sortie (s) ; null arrête la boucle. */
   loop(range: { from: number; to: number } | null): void;
   playing(): boolean;
@@ -42,26 +40,15 @@ export const Preview = forwardRef<PreviewHandle, Props>(function Preview({ proje
   const segsRef = useRef(segs);
   segsRef.current = segs;
   const [frame, setFrame] = useState(0);
-  const stopTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const loopRange = useRef<{ from: number; to: number } | null>(null);
   const sourceTime = useRef(0);
 
   useImperativeHandle(ref, () => ({
     seek: (t) => player.current?.seekTo(Math.round(toOutput(segsRef.current, t) * FPS)),
     toggle: () => player.current?.toggle(),
-    playRange: (from, to) => {
-      const p = player.current;
-      if (!p) return;
-      loopRange.current = null;
-      clearTimeout(stopTimer.current);
-      p.seekTo(Math.max(0, Math.round(from * FPS)));
-      p.play();
-      stopTimer.current = setTimeout(() => p.pause(), (Math.max(0, to - from) * 1000) / (rate || 1));
-    },
     loop: (range) => {
       const p = player.current;
       if (!p) return;
-      clearTimeout(stopTimer.current);
       const was = loopRange.current;
       loopRange.current = range;
       // Couper la boucle ne coupe pas la lecture.
@@ -78,24 +65,32 @@ export const Preview = forwardRef<PreviewHandle, Props>(function Preview({ proje
   useEffect(() => {
     const p = player.current;
     if (!p) return;
-    const onFrame = (e: { detail: { frame: number } }) => {
-      setFrame(e.detail.frame);
-      // Boucle : arrivé au bout de l'intervalle, on revient au début.
+    let last = p.getCurrentFrame();
+    const onFrame = (e: { detail: { frame: number } }, seeked: boolean) => {
+      const f = e.detail.frame;
+      setFrame(f);
+      // Boucle : la lecture qui franchit la fin de l'intervalle revient au début. Un saut (clic sur un autre
+      // mot, sur la forme d'onde) n'est pas un franchissement : on va là où l'on a cliqué. frameupdate part
+      // aussi sur un saut, d'où l'écart maximal d'une demi-seconde entre deux images lues.
       const l = loopRange.current;
-      if (l && e.detail.frame >= Math.round(l.to * FPS)) p.seekTo(Math.max(0, Math.round(l.from * FPS)));
-      sourceTime.current = fromOutput(segsRef.current, e.detail.frame / FPS);
+      const end = l ? Math.round(l.to * FPS) : 0;
+      if (l && !seeked && last < end && f >= end && f - last <= FPS / 2) p.seekTo(Math.max(0, Math.round(l.from * FPS)));
+      last = f;
+      sourceTime.current = fromOutput(segsRef.current, f / FPS);
       onTime(sourceTime.current);
     };
-    p.addEventListener("frameupdate", onFrame);
-    p.addEventListener("seeked", onFrame);
+    const onPlayFrame = (e: { detail: { frame: number } }) => onFrame(e, false);
+    const onSeeked = (e: { detail: { frame: number } }) => onFrame(e, true);
+    p.addEventListener("frameupdate", onPlayFrame);
+    p.addEventListener("seeked", onSeeked);
     const onPlay = () => onPlaying(true);
     const onPause = () => onPlaying(false);
     p.addEventListener("play", onPlay);
     p.addEventListener("pause", onPause);
     p.addEventListener("ended", onPause);
     return () => {
-      p.removeEventListener("frameupdate", onFrame);
-      p.removeEventListener("seeked", onFrame);
+      p.removeEventListener("frameupdate", onPlayFrame);
+      p.removeEventListener("seeked", onSeeked);
       p.removeEventListener("play", onPlay);
       p.removeEventListener("pause", onPause);
       p.removeEventListener("ended", onPause);

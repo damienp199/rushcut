@@ -38,7 +38,6 @@ export function Editor({ initial, title, listOpen, onToggleList, status }: Props
   const [selected, setSelected] = useState<string | null>(null);
   const [sel, setSel] = useState<[number, number] | null>(null);
   const [showDeleted, setShowDeleted] = useState(false);
-  const [loop, setLoop] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [editing, setEditing] = useState(false);
   const [rate, setRate] = useState(1);
@@ -156,11 +155,8 @@ export function Editor({ initial, title, listOpen, onToggleList, status }: Props
         e.preventDefault();
         keysRef.current.toggleBreak();
       }
-      // ⌘L : boucle sur la sélection ; L : vitesse ×2 (à nouveau : ×1).
-      if (e.key.toLowerCase() === "l" && e.metaKey) {
-        e.preventDefault();
-        setLoop((v) => !v);
-      } else if (e.key.toLowerCase() === "l" && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      // L : vitesse ×2 (à nouveau : ×1).
+      if (e.key.toLowerCase() === "l" && !e.metaKey && !e.ctrlKey && !e.altKey) {
         e.preventDefault();
         setRate((r) => (r === 1 ? 2 : 1));
       }
@@ -189,7 +185,6 @@ export function Editor({ initial, title, listOpen, onToggleList, status }: Props
       if (e.key === "Escape") {
         setSel(null);
         setSelected(null);
-        setLoop(false);
       }
       if (e.key === "z" && e.metaKey) {
         e.preventDefault();
@@ -217,30 +212,25 @@ export function Editor({ initial, title, listOpen, onToggleList, status }: Props
     return { from: toOutput(playSegs, from), to: Math.max(toOutput(playSegs, from) + 0.2, toOutput(playSegs, to)) };
   }, [project, playSegs, bounds, sel, selAllCut, bandTarget.cut?.key]);
   const rangeKey = range ? `${range.from.toFixed(3)}-${range.to.toFixed(3)}` : "";
+  // Plusieurs mots sélectionnés = boucle sur eux ; un seul mot ou rien : la lecture continue.
+  const loop = !!sel && sel[1] > sel[0] && !!range;
   useEffect(() => {
-    if (!range) setLoop(false);
     preview.current?.loop(loop && range ? range : null);
   }, [loop, rangeKey]);
 
-  // ▶ / Espace : pause si ça joue ; sinon la sélection (ou le raccord du passage retiré), à défaut depuis la tête de lecture.
+  // ▶ / Espace : lecture / pause. Sélectionner place déjà la tête de lecture ; la boucle s'y cale d'elle-même.
   const listen = () => {
     follow.current = true;
-    const p = preview.current;
-    if (!p) return;
-    if (loop || p.playing() || !range) return p.toggle();
-    p.playRange(range.from, range.to + 0.1);
+    preview.current?.toggle();
   };
   listenRef.current = listen;
-  // Cliquer ailleurs casse la boucle (la lecture continue).
   const selectCut = (k: string) => {
-    setLoop(false);
     setSelected(k);
     const c = cuts.find((x) => x.key === k);
     setSel(c?.words ?? null);
     if (c) preview.current?.seek(Math.max(0, c.start - 1));
   };
   const selectWords = (s: [number, number] | null) => {
-    setLoop(false);
     setSel(s);
     setSelected(null);
   };
@@ -357,7 +347,6 @@ export function Editor({ initial, title, listOpen, onToggleList, status }: Props
                 sel={sel}
                 onSel={selectWords}
                 seek={(t) => preview.current?.seek(t)}
-                onDragSel={() => setLoop(true)}
                 onEdit={() => setEditing(true)}
                 editing={editing}
                 onCorrect={(text) => {
@@ -381,7 +370,6 @@ export function Editor({ initial, title, listOpen, onToggleList, status }: Props
                   </>
                 }
                 loop={loop}
-                onToggleLoop={() => setLoop((v) => !v)}
                 rate={rate}
                 onRate={setRate}
                 time={time}
