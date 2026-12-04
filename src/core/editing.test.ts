@@ -84,6 +84,10 @@ describe("correction du texte", () => {
     expect([p.words[1]!.start, p.words[1]!.end, p.words[1]!.endOffset]).toEqual([1, 3, 50]);
   });
 
+  it("ne fusionne que deux mots", () => {
+    expect(canMerge(proj(), 0, 2)).toBe(false);
+  });
+
   it("ne fusionne pas un mot gardé avec un mot retiré", () => {
     const p = proj();
     expect(canMerge(p, 2, 3)).toBe(false);
