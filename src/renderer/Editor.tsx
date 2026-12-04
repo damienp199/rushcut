@@ -86,20 +86,9 @@ export function Editor({ initial, title, listOpen, onToggleList, status }: Props
     };
   }, [key]);
   const montageUrl = montage?.key === key ? montage.url : undefined;
-  // Vidéo brute lue par l'aperçu (passages retirés affichés, ou montage pas encore prêt) : d'abord la source,
-  // puis sa version au volume du montage dès qu'elle est prête.
   const [src, setSrc] = useState<string | null>(null);
   useEffect(() => {
-    let cancelled = false;
-    let ready = false;
-    api.mediaUrl(media).then((u) => !cancelled && !ready && setSrc(u));
-    api
-      .original(project)
-      .then((u) => !cancelled && ((ready = true), setSrc(u)))
-      .catch((e) => console.error(e));
-    return () => {
-      cancelled = true;
-    };
+    api.mediaUrl(media).then(setSrc);
   }, [media]);
 
   /** Modification locale : historique (annuler / rétablir) + sauvegarde différée de projet.json. */

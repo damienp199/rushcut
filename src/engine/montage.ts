@@ -1,9 +1,9 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Project } from "../core/project";
 import type { Finish } from "./enhance";
 import { FPS } from "../core/style";
-import { frameSegments, montageKey, originalSegments, segments, type Segment } from "../core/timeline";
+import { frameSegments, montageKey, segments } from "../core/timeline";
 import { run } from "./run";
 import { cacheDir, workDir } from "./workspace";
 
@@ -23,7 +23,7 @@ export interface Montage {
 /**
  * Assemble les morceaux gardés en UNE vidéo continue (rushcut/cache/montage-<clé>.mp4) :
  * l'aperçu la lit d'un trait (pas de bascule entre lecteurs à chaque coupe) et le rendu en part.
- * Vidéo coupée à l'image près ; son en fondu adapté au raccord, nappe d'ambiance continue, volume normalisé.
+ * Vidéo coupée à l'image près ; son en fondu adapté au raccord, nappe d'ambiance continue ; volume normalisé à l'export seulement.
  * Réutilisé tel quel si les coupes n'ont pas changé.
  */
 /** Assemblages en cours dans ce processus : une même demande répétée attend le même résultat. */
@@ -43,53 +43,17 @@ export async function buildMontage(p: Project): Promise<Montage> {
  * Fichier temporaire dans rushcut/cache/travail/, à supprimer après le rendu.
  */
 export function buildFinalMontage(p: Project, finish: Finish): Promise<Montage> {
-  return assemble(p, { finish });
+  return assemble(p, finish);
 }
 
-/**
- * La vidéo brute entière, au même volume que le montage (rushcut/cache/original-<clé>.mp4) : l'aperçu la lit
- * quand les passages retirés sont affichés, et en attendant le montage. Sans elle, le son changerait de volume
- * à chaque bascule.
- */
-export async function buildOriginal(p: Project): Promise<Montage> {
-  const id = `${cacheDir(p.source)}|original`;
-  const running = pending.get(id);
-  if (running) return running;
-  const job = assemble(p, { whole: true }).finally(() => pending.delete(id));
-  pending.set(id, job);
-  return job;
-}
-
-/**
- * Gain (dB) qui amène toute la vidéo au volume visé, mesuré une fois sur la source entière. Un gain fixe, et
- * non un réglage continu (loudnorm), pour qu'un même passage ait le même volume partout, d'un montage à l'autre
- * et dans l'original.
- */
-async function sourceGain(p: Project): Promise<number> {
-  const cache = join(cacheDir(p.source), "volume.json");
-  const { size, mtimeMs } = statSync(p.source);
-  try {
-    const c = JSON.parse(readFileSync(cache, "utf8"));
-    if (c.size === size && c.mtimeMs === mtimeMs && Number.isFinite(c.loudness)) return p.settings.loudness - c.loudness;
-  } catch {
-    // Pas encore mesuré.
-  }
-  const { stderr } = await run("ffmpeg", ["-hide_banner", "-nostats", "-i", p.source, "-vn", "-af", "loudnorm=print_format=json", "-f", "null", "-"]);
-  const loudness = Number(JSON.parse(stderr.slice(stderr.lastIndexOf("{"), stderr.lastIndexOf("}") + 1)).input_i);
-  if (!Number.isFinite(loudness)) throw new Error("Volume de la source illisible.");
-  writeFileSync(cache, JSON.stringify({ size, mtimeMs, loudness }));
-  return p.settings.loudness - loudness;
-}
-
-async function assemble(p: Project, { finish, whole }: { finish?: Finish; whole?: boolean } = {}): Promise<Montage> {
+async function assemble(p: Project, finish?: Finish): Promise<Montage> {
   const dir = cacheDir(p.source);
   const work = workDir(p.source);
   mkdirSync(work, { recursive: true });
   const media = p.source;
-  const segs: Segment[] = whole ? originalSegments(p) : segments(p);
+  const segs = segments(p);
   const key = montageKey(media, segs, FPS);
-  const prefix = whole ? "original" : "montage";
-  const file = finish ? join(work, `export-${key}.mp4`) : join(dir, `${prefix}-${key}.mp4`);
+  const file = finish ? join(work, `export-${key}.mp4`) : join(dir, `montage-${key}.mp4`);
   // Réutilisé seulement s'il est lisible (un assemblage interrompu ou concurrent peut laisser un fichier cassé).
   if (!finish && existsSync(file) && (await readable(file))) return { key, file };
 
@@ -145,11 +109,9 @@ async function assemble(p: Project, { finish, whole }: { finish?: Finish; whole?
     graph.push(`[${last}]${finish.audio}[fin]`);
     last = "fin";
   }
-  // Aperçu : gain fixe + limiteur à -1,5 dBTP. Export : la finition change le volume, loudnorm le ramène.
-  const level = finish
-    ? `loudnorm=I=${p.settings.loudness}:TP=-1.5:LRA=11`
-    : `volume=${(await sourceGain(p)).toFixed(2)}dB,alimiter=limit=0.841:level=0`;
-  graph.push(`[${last}]${level},aresample=48000[aout]`);
+  // Le traitement du son (volume compris) se fait à l'export seulement : l'aperçu garde le niveau de la
+  // source, et ne saute pas quand il bascule sur la vidéo brute (passages retirés affichés, assemblage en cours).
+  graph.push(`[${last}]${finish ? `loudnorm=I=${p.settings.loudness}:TP=-1.5:LRA=11,` : ""}aresample=48000[aout]`);
   // Fichiers intermédiaires uniques : un autre processus (app, ligne de commande) peut assembler en même temps.
   const unique = `${process.pid}-${Date.now()}`;
   const graphFile = join(work, `montage-${unique}.txt`);
@@ -173,7 +135,7 @@ async function assemble(p: Project, { finish, whole }: { finish?: Finish; whole?
     "-f", "mp4", tmp,
   ]);
   // Remplace atomiquement, puis supprime les anciens montages de ce projet.
-  if (!finish) for (const f of readdirSync(dir)) if (new RegExp(`^${prefix}-[0-9a-f]{8}\\.mp4$`).test(f) && f !== `${prefix}-${key}.mp4`) rmSync(join(dir, f), { force: true });
+  if (!finish) for (const f of readdirSync(dir)) if (/^montage-[0-9a-f]{8}\.mp4$/.test(f) && f !== `montage-${key}.mp4`) rmSync(join(dir, f), { force: true });
   await run("mv", [tmp, file]);
   for (const f of [graphFile, bed]) if (f) rmSync(f, { force: true });
   if (bed) rmSync(bed.replace(/\.wav$/, ".txt"), { force: true });

@@ -65,7 +65,6 @@ if (!("rushcut" in window)) {
     reveal: async () => {},
     openWorkspace: async () => {},
     montage: async (p: Project) => ({ key: montageKey(p.source, segments(p), FPS), url: "/montage.mp4" }),
-    original: async () => "/montage.mp4",
     // Mode développement : Claude n'est pas appelé ; une demande sur une sélection la met en mot clé.
     askClaude: async (_p: Project, _m: string, sel: [number, number] | null) => ({
       reply: "(mode développement)",
