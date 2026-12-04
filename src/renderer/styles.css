@@ -92,6 +92,8 @@ body {
 .drag { -webkit-app-region: drag; }
 .drag :is(button, a, input, select, textarea, [role="tab"], [role="switch"]), .no-drag { -webkit-app-region: no-drag; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: -1px; }
+/* Champ sans cadre propre (son conteneur porte le focus). */
+.bare:focus-visible { outline: none; }
 
 /* Boutons Paradigm */
 .btn { font: inherit; font-weight: 500; color: var(--text); background: var(--bg-raised); border: 1px solid var(--border); border-radius: 6px; padding: 4px 10px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }

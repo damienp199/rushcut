@@ -7,9 +7,10 @@ import { FPS } from "../core/style";
 import { montageKey, originalSegments, outputDuration, segments, toOutput } from "../core/timeline";
 import type { ProjectStatus } from "../engine/pipeline";
 import type { View } from "../core/view";
-import { Cadrage } from "./Cadrage";
+import { Cadrage, frontierCursors, resetFrontiers } from "./Cadrage";
 import { Document } from "./Document";
-import { ClaudePanel } from "./ClaudePanel";
+import { ClaudeBar } from "./ClaudeBar";
+import { CommandBar } from "./CommandBar";
 import { MiniCarte } from "./MiniCarte";
 import { ExportBox, VideoSettings } from "./Panels";
 import { Preview, type PreviewHandle } from "./Preview";
@@ -28,9 +29,9 @@ interface Props {
 }
 
 /**
- * L'écran de montage. À gauche, ce qui vaut pour toute la vidéo (aperçu, accroche, export ;
- * accroche, zoom, look) ; au centre le texte ; en bas la sélection côté audio (action, écoute, boucle,
- * frontières des mots) ; à droite la sélection côté texte (correction, sous-titres).
+ * L'écran de montage. À gauche, ce qui vaut pour toute la vidéo (aperçu, accroche, export) ; au centre le
+ * texte, puis la forme d'onde (frontières des mots) ; tout en bas, la barre de commandes unique (lecture,
+ * texte, son, Claude).
  */
 export function Editor({ initial, title, listOpen, onToggleList, status }: Props) {
   const [project, setProject] = useState(initial);
@@ -65,6 +66,7 @@ export function Editor({ initial, title, listOpen, onToggleList, status }: Props
     (sel ? (cuts.find((c) => c.words && sel[0] >= c.words[0] && sel[1] <= c.words[1]) ?? null) : null);
   const selAllCut = sel ? project.words.slice(sel[0], sel[1] + 1).every((w) => w.cut) : false;
   const bandTarget = { sel, cut: sel && !selAllCut ? null : cut };
+  const frontiers = frontierCursors(project, bandTarget);
   const media = project.source;
 
   // Montage continu : regénéré (~10 s) quand les coupes changent ; l'aperçu le lit d'un trait.
@@ -321,73 +323,73 @@ export function Editor({ initial, title, listOpen, onToggleList, status }: Props
 
         {/* Centre */}
         <div className="flex min-w-0 flex-1 flex-col">
-          {(
-            <>
-              <TextToolbar
-                project={project}
-                sel={sel}
-                cut={cut}
-                onRemove={remove}
-                onRestore={restore}
-                onHold={hold}
-                onToggleEmphasis={toggleEmphasis}
-                onToggleBreak={toggleBreak}
-                onEditing={setEditing}
-                onMerge={merge}
-                showDeleted={showDeleted}
-                onShowDeleted={setShowDeleted}
-              />
-              <Document
-                project={project}
-                cuts={cuts}
-                time={time}
-                selected={selected}
-                showDeleted={showDeleted}
-                onSelectCut={selectCut}
-                sel={sel}
-                onSel={selectWords}
-                seek={(t) => preview.current?.seek(t)}
-                onEdit={() => setEditing(true)}
-                editing={editing}
-                onCorrect={(text) => {
-                  setEditing(false);
-                  if (text && sel) update((p) => (correctText(p, sel[0], sel[1], text), p));
-                }}
-                onRemoveBreak={(i) => update((p) => ((p.words[i]!.breakAfter = false), p))}
-              />
-              <Cadrage
-                project={project}
-                target={bandTarget}
-                update={update}
-                onListen={listen}
-                isPlaying={playing}
-                clock={
-                  <>
-                    <span>{fmt(toOutput(playSegs, time))}</span>
-                    <span className="text-faint">/ {fmt(outputDuration(playSegs))}</span>
-                    <span className="badge ml-1" title="Durée retirée">−{Math.round(removed)} s</span>
-                    {(!montageUrl || assembling) && <span className="ml-1 h-2 w-2 animate-pulse rounded-full bg-faint" title="Assemblage de l'aperçu…" />}
-                  </>
-                }
-                loop={loop}
-                rate={rate}
-                onRate={setRate}
-                time={time}
-                onSeek={(t) => preview.current?.seek(t)}
-                playing={() => preview.current?.playing() ?? false}
-                view={view}
-                onView={setView}
-                follow={follow}
-                map={<MiniCarte source={project.source} duration={project.duration} cuts={cuts} time={time} selected={selected} onSelect={selectCut} view={view} onView={(v) => ((follow.current = false), setView(v))} />}
-              />
-            </>
-          )}
+          <Document
+            project={project}
+            cuts={cuts}
+            time={time}
+            selected={selected}
+            showDeleted={showDeleted}
+            onSelectCut={selectCut}
+            sel={sel}
+            onSel={selectWords}
+            seek={(t) => preview.current?.seek(t)}
+            onEdit={() => setEditing(true)}
+            editing={editing}
+            onCorrect={(text) => {
+              setEditing(false);
+              if (text && sel) update((p) => (correctText(p, sel[0], sel[1], text), p));
+            }}
+            onRemoveBreak={(i) => update((p) => ((p.words[i]!.breakAfter = false), p))}
+          />
+          <Cadrage
+            project={project}
+            target={bandTarget}
+            update={update}
+            loop={loop}
+            time={time}
+            onSeek={(t) => preview.current?.seek(t)}
+            playing={() => preview.current?.playing() ?? false}
+            view={view}
+            onView={setView}
+            follow={follow}
+            map={<MiniCarte source={project.source} duration={project.duration} cuts={cuts} time={time} selected={selected} onSelect={selectCut} view={view} onView={(v) => ((follow.current = false), setView(v))} />}
+          />
         </div>
-
-        {(
-          <ClaudePanel project={project} sel={sel} update={update} onEdited={(p) => setProject(p)} />
-        )}
       </div>
+
+      <CommandBar
+        playing={playing}
+        onPlay={listen}
+        clock={
+          <>
+            <span>{fmt(toOutput(playSegs, time))}</span>
+            <span className="text-faint">/ {fmt(outputDuration(playSegs))}</span>
+            <span className="badge ml-1" title="Durée retirée">−{Math.round(removed)} s</span>
+            {(!montageUrl || assembling) && <span className="ml-1 h-2 w-2 animate-pulse rounded-full bg-faint" title="Assemblage de l'aperçu…" />}
+          </>
+        }
+        rate={rate}
+        onRate={setRate}
+        showDeleted={showDeleted}
+        onShowDeleted={setShowDeleted}
+        text={
+          <TextToolbar
+            project={project}
+            sel={sel}
+            cut={cut}
+            onRemove={remove}
+            onRestore={restore}
+            onHold={hold}
+            onToggleEmphasis={toggleEmphasis}
+            onToggleBreak={toggleBreak}
+            onEditing={setEditing}
+            onMerge={merge}
+          />
+        }
+        canResetFrontiers={frontiers.length > 0}
+        onResetFrontiers={() => update((p) => resetFrontiers(p, frontiers))}
+        claude={<ClaudeBar project={project} sel={sel} update={update} />}
+      />
     </div>
   );
 }

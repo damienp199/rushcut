@@ -11,7 +11,7 @@ const api = window.rushcut;
 /** Ce qu'édite la bande : des mots sélectionnés, ou un passage retiré (blanc, mots retirés). */
 export type BandTarget = { sel: [number, number] | null; cut: Cut | null };
 
-interface Cursor {
+export interface Cursor {
   word: number;
   edge: "start" | "end";
 }
@@ -20,15 +20,8 @@ interface Props {
   project: Project;
   target: BandTarget;
   update(fn: (p: Project) => Project): void;
-  /** ▶ / Espace : la sélection si elle existe, sinon depuis la tête de lecture ; pause si ça joue. */
-  onListen(): void;
-  isPlaying: boolean;
-  /** Temps de lecture et durée retirée, à côté de ▶. */
-  clock: ReactNode;
   /** Plusieurs mots sélectionnés : la lecture boucle sur eux (crochet au-dessus de la forme d'onde). */
   loop: boolean;
-  rate: number;
-  onRate(r: number): void;
   /** Position de lecture (temps source) : la tête de lecture suit l'écoute. */
   time: number;
   /** Clic sur la forme d'onde : la lecture se place là (et continue si elle jouait). */
@@ -50,29 +43,17 @@ const Icon = ({ d, size = 15 }: { d: string[]; size?: number }) => (
     ))}
   </svg>
 );
-const UNDO = ["M3 12a9 9 0 1 0 3-6.7L3 8", "M3 3v5h5"];
 
 const UNFOLD = ["M16 12h6", "M8 12H2", "M12 2v2", "M12 8v2", "M12 14v2", "M12 20v2", "m19 15 3-3-3-3", "m5 9-3 3 3 3"];
 const FOLD = ["M2 12h6", "M22 12h-6", "M12 2v2", "M12 8v2", "M12 14v2", "M12 20v2", "m19 9-3 3 3 3", "m5 15 3-3-3-3"];
 const fmtMs = (v: number) => (v === 0 ? "±0 ms" : `${v > 0 ? "+" : "−"}${Math.abs(Math.round(v))} ms`);
 
-/**
- * Le cadrage : l'audio de la vidéo brute, recadré sur chaque sélection ; ⌘+ / ⌘− ou pincement pour zoomer,
- * deux doigts pour défiler, ⇧Z pour recadrer, ⌥ + molette pour l'amplitude. La seule commande de lecture de l'écran (▶, temps,
- * vitesse L), puis la forme
- * d'onde où chaque mot est un bloc entre deux frontières. Tout ce qui est hors d'un bloc est retiré ; on déplace une frontière à la
- * souris, ou avec ← → au clavier (Maj : une image).
- */
-export function Cadrage(props: Props) {
-  const { project, target, update, loop, rate, onRate, view, onView } = props;
-  const duration = project.duration;
+/** Frontières éditables : celles des mots gardés de la sélection, ou celles qui bordent le passage retiré. */
+export function frontierCursors(project: Project, target: BandTarget): Cursor[] {
   const words = project.words;
   const n = words.length;
   const bounds = keptBounds(project);
-  const auto = autoBounds(project);
   const { sel, cut } = target;
-
-  // Frontières éditables : celles des mots gardés de la sélection, ou celles qui bordent le passage retiré.
   const cursors: Cursor[] = [];
   const keptSel = sel ? Array.from({ length: sel[1] - sel[0] + 1 }, (_, k) => sel[0] + k).filter((i) => !words[i]!.cut) : [];
   if (keptSel.length) {
@@ -88,6 +69,34 @@ export function Cadrage(props: Props) {
     if (cut.left >= 0) cursors.push({ word: cut.left, edge: "end" });
     if (cut.right < n) cursors.push({ word: cut.right, edge: "start" });
   }
+  return cursors;
+}
+
+/** Remet ces frontières à leur position automatique. */
+export function resetFrontiers(p: Project, cursors: Cursor[]): Project {
+  for (const c of cursors) {
+    if (c.edge === "start") p.words[c.word]!.startOffset = 0;
+    else p.words[c.word]!.endOffset = 0;
+  }
+  return p;
+}
+
+/**
+ * Le cadrage : l'audio de la vidéo brute, recadré sur chaque sélection ; ⌘+ / ⌘− ou pincement pour zoomer,
+ * deux doigts pour défiler, ⇧Z pour recadrer, ⌥ + molette pour l'amplitude. La mini-carte, puis la forme d'onde où chaque mot est un bloc entre deux frontières. Tout ce qui est hors d'un bloc est retiré ; on déplace une frontière à la
+ * souris, ou avec ← → au clavier (Maj : une image).
+ */
+export function Cadrage(props: Props) {
+  const { project, target, update, loop, view, onView } = props;
+  const duration = project.duration;
+  const words = project.words;
+  const n = words.length;
+  const bounds = keptBounds(project);
+  const auto = autoBounds(project);
+  const { sel, cut } = target;
+
+  const cursors = frontierCursors(project, target);
+  const keptSel = sel ? Array.from({ length: sel[1] - sel[0] + 1 }, (_, k) => sel[0] + k).filter((i) => !words[i]!.cut) : [];
 
   const [active, setActive] = useState(0);
   const activeKey = cursors.map((c) => `${c.word}${c.edge}`).join(",");
@@ -101,14 +110,6 @@ export function Cadrage(props: Props) {
     update((p) => {
       const b = autoBounds(p)[c.word]!;
       moveFrontier(p, c.word, c.edge, (c.edge === "start" ? b.start : b.end) + ms / 1000);
-      return p;
-    });
-  const reset = () =>
-    update((p) => {
-      for (const c of cursors) {
-        if (c.edge === "start") p.words[c.word]!.startOffset = 0;
-        else p.words[c.word]!.endOffset = 0;
-      }
       return p;
     });
 
@@ -224,29 +225,7 @@ export function Cadrage(props: Props) {
   const loopTo = cursors.length ? Math.max(...cursors.map(at)) : to;
 
   return (
-    <section aria-label="Audio" className="flex shrink-0 flex-col gap-2.5 border-t border-line bg-sunken px-4 pt-3 pb-4">
-      <div className="flex items-center gap-1.5 tabular-nums">
-        <button
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-ink text-bg hover:opacity-90"
-          onClick={props.onListen}
-          aria-label={props.isPlaying ? "Pause (Espace)" : "Lecture (Espace)"}
-          title={props.isPlaying ? "Pause (Espace)" : "Lecture (Espace)"}
-        >
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            {props.isPlaying ? <path d="M6 4h4v16H6zM14 4h4v16h-4z" /> : <path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5Z" transform="translate(1 0)" />}
-          </svg>
-        </button>
-        <span className="ml-1.5 flex items-center gap-1.5 whitespace-nowrap">{props.clock}</span>
-        <button className="btn btn-icon toggle ml-auto text-xs font-semibold" aria-pressed={rate === 2} aria-label="Vitesse ×2 (L)" title="Vitesse ×2 (L)" onClick={() => onRate(rate === 2 ? 1 : 2)}>
-          ×{rate}
-        </button>
-        {cursors.length > 0 && (
-          <button className="btn btn-icon" onClick={reset} aria-label="Réinitialiser les frontières" title="Réinitialiser les frontières">
-            <Icon d={UNDO} size={16} />
-          </button>
-        )}
-      </div>
-
+    <section aria-label="Audio" className="flex shrink-0 flex-col gap-2.5 border-t border-line bg-sunken px-4 pt-3 pb-3">
       {props.map}
       <div
         ref={box}

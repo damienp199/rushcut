@@ -16,9 +16,6 @@ interface Props {
   onEditing(v: boolean): void;
   /** Fusionne les mots sélectionnés en un seul. */
   onMerge(): void;
-  /** Passages retirés affichés, et joués par l'aperçu (la source entière). */
-  showDeleted: boolean;
-  onShowDeleted(v: boolean): void;
 }
 
 const Icon = ({ d, w = 1.75, size = 16 }: { d: string[]; w?: number; size?: number }) => (
@@ -35,9 +32,6 @@ const BOLD = ["M6 12h9a4 4 0 0 1 0 8H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h7a4 4 0 0 1
 const RETURN = ["M9 10 4 15l5 5", "M20 4v7a4 4 0 0 1-4 4H4"];
 const PEN = ["M12 20h9", "M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"];
 const MERGE = ["M2 12h7", "M6 9l3 3-3 3", "M22 12h-7", "M18 9l-3 3 3 3", "M12 5v14"];
-const SPEAKER = "M11 5 6 9H2v6h4l5 4V5Z";
-const MUTED = [SPEAKER, "M22 9l-6 6", "M16 9l6 6"];
-const SOUND = [SPEAKER, "M15.5 8.5a5 5 0 0 1 0 7", "M19 5a10 10 0 0 1 0 14"];
 
 /** Bouton icône ; le libellé et le raccourci sont dans l'infobulle. */
 function Tool(props: { label: string; d: string[]; w?: number; on?: boolean; disabled?: boolean; onClick(): void }) {
@@ -56,9 +50,8 @@ function Tool(props: { label: string; d: string[]; w?: number; on?: boolean; dis
 }
 
 /**
- * Barre d'outils au-dessus du texte, comme dans un traitement de texte : on sélectionne, puis on applique.
- * À gauche, ce qu'on fait à la sélection (retirer / remettre, mot clé, fin de sous-titre, corriger, fusionner) ;
- * à droite, l'interrupteur qui montre et fait entendre les passages retirés.
+ * Groupe « texte » de la barre de commandes, comme dans un traitement de texte : on sélectionne, puis on
+ * applique (retirer / remettre, mot clé, fin de sous-titre, corriger, fusionner).
  */
 export function TextToolbar(props: Props) {
   const { project, sel, cut } = props;
@@ -89,25 +82,12 @@ export function TextToolbar(props: Props) {
   else if (!sel && cut?.words) main = <Tool label="Remettre" d={UNDO} onClick={() => props.onRestore(cut.words!)} />;
 
   return (
-    <div className="flex h-10 shrink-0 items-center gap-1 border-b border-line px-3">
+    <div className="flex items-center gap-0.5" role="group" aria-label="Texte">
       {main}
-      <span className="mx-1.5 h-[18px] w-px bg-line" />
       <Tool label="Mot clé (⌘B)" d={BOLD} w={2.25} on={emphasis} disabled={!textual} onClick={props.onToggleEmphasis} />
       <Tool label="Fin de sous-titre (↵)" d={RETURN} on={breakAfter} disabled={!textual} onClick={props.onToggleBreak} />
       <Tool label="Corriger le texte (double-clic)" d={PEN} disabled={!sel} onClick={() => props.onEditing(true)} />
       <Tool label="Fusionner (⌘J)" d={MERGE} disabled={!sel || !canMerge(project, sel[0], sel[1])} onClick={props.onMerge} />
-      <button
-        className="switch switch-icon ml-auto"
-        role="switch"
-        aria-checked={props.showDeleted}
-        aria-label="Voir et entendre les passages retirés"
-        title="Voir et entendre les passages retirés"
-        onClick={() => props.onShowDeleted(!props.showDeleted)}
-      >
-        <span>
-          <Icon d={props.showDeleted ? SOUND : MUTED} w={2.25} size={11} />
-        </span>
-      </button>
     </div>
   );
 }

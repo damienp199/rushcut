@@ -1,0 +1,122 @@
+import { useEffect, useRef, useState } from "react";
+import { applyOps } from "../core/operations";
+import type { Project } from "../core/project";
+import type { ChatTurn } from "../main/claude";
+
+const api = window.rushcut;
+
+interface Props {
+  project: Project;
+  sel: [number, number] | null;
+  update(fn: (p: Project) => Project): void;
+}
+
+/**
+ * Claude, dans la barre de commandes : un champ, et sa dernière réponse en bulle au-dessus. Cliquer sur la
+ * bulle déplie l'historique ; revenir dans le champ la rouvre. Il voit le montage en briques et la sélection,
+ * et répond par des opérations (core/operations.ts) que l'app applique comme un geste : annulables avec ⌘Z.
+ */
+export function ClaudeBar({ project, sel, update }: Props) {
+  const [history, setHistory] = useState<ChatTurn[]>([]);
+  const [input, setInput] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [shown, setShown] = useState(false);
+  const [full, setFull] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const end = useRef<HTMLDivElement>(null);
+  // L'historique appartient à la vidéo ouverte.
+  useEffect(() => {
+    setHistory([]);
+    setShown(false);
+  }, [project.source]);
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: "end" });
+  }, [history, busy, full]);
+  // Un clic ailleurs referme la bulle.
+  useEffect(() => {
+    if (!shown) return;
+    const away = (e: MouseEvent) => {
+      if (!root.current?.contains(e.target as Node)) (setShown(false), setFull(false));
+    };
+    window.addEventListener("mousedown", away);
+    return () => window.removeEventListener("mousedown", away);
+  }, [shown]);
+
+  const last = [...history].reverse().find((t) => t.role === "claude");
+
+  const send = async () => {
+    const text = input.trim();
+    if (!text || busy) return;
+    setInput("");
+    setHistory((h) => [...h, { role: "user", text }]);
+    setBusy(true);
+    setShown(true);
+    try {
+      const { reply, ops } = await api.askClaude(project, text, sel, history);
+      if (ops.length) update((p) => (applyOps(p, ops), p));
+      setHistory((h) => [...h, { role: "claude", text: reply || "C'est fait." }]);
+    } catch (e) {
+      setHistory((h) => [...h, { role: "claude", text: `Erreur : ${String(e)}` }]);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div ref={root} className="relative">
+      {shown && (busy || last) && (
+        <div className="group absolute right-0 bottom-[44px] z-30 w-[380px] cursor-pointer" onClick={() => setFull((v) => !v)}>
+          {/* Au survol, une petite flèche dépasse du haut de la bulle : l'historique (ou le replier). */}
+          {history.length > 2 && (
+            <span
+              className="absolute -top-2.5 left-1/2 flex h-5 w-5 -translate-x-1/2 items-center justify-center rounded-full border border-line bg-raised text-muted opacity-0 transition-opacity group-hover:opacity-100"
+              aria-label={full ? "Replier" : "Historique"}
+              title={full ? "Replier" : "Historique"}
+            >
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d={full ? "m6 9 6 6 6-6" : "m18 15-6-6-6 6"} />
+              </svg>
+            </span>
+          )}
+          <div className="flex max-h-[50vh] flex-col gap-2 overflow-y-auto rounded-xl border border-line bg-raised px-3 py-2.5 leading-[1.45] shadow-[var(--popover-shadow)]">
+          {full &&
+            history.slice(0, last ? history.lastIndexOf(last) : history.length).map((t, k) => (
+              <div key={k} className={`max-w-[88%] ${t.role === "user" ? "self-end rounded-lg bg-bar px-2 py-1" : "self-start text-muted"}`}>
+                {t.text}
+              </div>
+            ))}
+          {busy ? <div className="h-2 w-2 animate-pulse rounded-full bg-faint" /> : last && <div>{last.text}</div>}
+          <div ref={end} />
+          </div>
+        </div>
+      )}
+      <div className="flex h-[34px] items-center gap-1.5 rounded-full border border-line bg-bg pr-1 pl-3.5 focus-within:border-faint">
+        <input
+          className="bare min-w-0 flex-1 bg-transparent font-[inherit] text-ink placeholder:text-faint"
+          placeholder="Demander à Claude"
+          aria-label="Message à Claude"
+          value={input}
+          disabled={busy}
+          onFocus={() => setShown(true)}
+          onChange={(e) => setInput(e.target.value)}
+          onKeyDown={(e) => {
+            e.stopPropagation();
+            if (e.key === "Enter") send();
+            if (e.key === "Escape") (setShown(false), setFull(false), e.currentTarget.blur());
+          }}
+        />
+        <button
+          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-line text-muted enabled:hover:text-ink disabled:opacity-40"
+          aria-label="Envoyer"
+          disabled={busy || !input.trim()}
+          onClick={send}
+        >
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="m5 12 7-7 7 7" />
+            <path d="M12 19V5" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  );
+}
