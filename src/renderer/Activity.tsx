@@ -92,11 +92,6 @@ export function Exports({ projects, since, onOpen }: { projects: ProjectStatus[]
               <span className="flex items-center gap-2">
                 <span className="truncate font-medium">{p.name}</span>
                 {t && !t.erreur && <span className="text-xs text-muted tabular-nums">{pct(t.progression)} %</span>}
-                {!t && p.final && p.final.issues.length > 0 && (
-                  <span className="text-xs text-warning" title="Mots introuvables">
-                    ⚠ {p.final.issues.length}
-                  </span>
-                )}
               </span>
               {t && !t.erreur && <Bar ratio={t.progression} label="Export" />}
               {t?.erreur && (

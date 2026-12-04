@@ -29,10 +29,15 @@ interface Props {
   rate: number;
   /** La vidéo brute entière au lieu du montage ; `segs` doit alors être `originalSegments`. */
   original: boolean;
+  /** Lecture lancée ou arrêtée. */
+  onPlaying(playing: boolean): void;
 }
 
-/** Aperçu = la composition Remotion elle-même : identique au rendu final (hors mode « original »). */
-export const Preview = forwardRef<PreviewHandle, Props>(function Preview({ project, segs, src, montage, onTime, rate, original }, ref) {
+/**
+ * Aperçu = la composition Remotion elle-même : identique au rendu final (hors mode « original »).
+ * Rien sur l'image (plein écran au survol) : la lecture se commande sous le texte, au-dessus de la forme d'onde.
+ */
+export const Preview = forwardRef<PreviewHandle, Props>(function Preview({ project, segs, src, montage, onTime, rate, original, onPlaying }, ref) {
   const player = useRef<PlayerRef>(null);
   const segsRef = useRef(segs);
   segsRef.current = segs;
@@ -83,11 +88,19 @@ export const Preview = forwardRef<PreviewHandle, Props>(function Preview({ proje
     };
     p.addEventListener("frameupdate", onFrame);
     p.addEventListener("seeked", onFrame);
+    const onPlay = () => onPlaying(true);
+    const onPause = () => onPlaying(false);
+    p.addEventListener("play", onPlay);
+    p.addEventListener("pause", onPause);
+    p.addEventListener("ended", onPause);
     return () => {
       p.removeEventListener("frameupdate", onFrame);
       p.removeEventListener("seeked", onFrame);
+      p.removeEventListener("play", onPlay);
+      p.removeEventListener("pause", onPause);
+      p.removeEventListener("ended", onPause);
     };
-  }, [onTime]);
+  }, [onTime, onPlaying]);
 
   // Bascule montage ↔ original : on reste au même instant de la source.
   const shownOriginal = useRef(original);
@@ -102,7 +115,7 @@ export const Preview = forwardRef<PreviewHandle, Props>(function Preview({ proje
   const total = durationInFrames(project, original);
 
   return (
-    <div className="w-full overflow-hidden rounded-lg border border-line bg-video" style={{ aspectRatio: `${width} / ${height}` }}>
+    <div className="group relative w-full overflow-hidden rounded-[10px] bg-video" style={{ aspectRatio: `${width} / ${height}` }}>
       <Player
         ref={player}
         component={Main}
@@ -112,13 +125,22 @@ export const Preview = forwardRef<PreviewHandle, Props>(function Preview({ proje
         compositionWidth={width}
         compositionHeight={height}
         style={{ width: "100%", height: "100%" }}
-        controls
         clickToPlay
         spaceKeyToPlayOrPause={false}
         playbackRate={rate}
         initialFrame={Math.min(frame, total - 1)}
         acknowledgeRemotionLicense
       />
+      <button
+        className="absolute right-2 bottom-2 flex h-7 w-7 items-center justify-center rounded-md bg-black/45 text-white opacity-0 transition-opacity group-hover:opacity-100"
+        aria-label="Plein écran"
+        title="Plein écran"
+        onClick={() => player.current?.requestFullscreen()}
+      >
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+        </svg>
+      </button>
     </div>
   );
 });

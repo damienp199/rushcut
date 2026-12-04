@@ -5,7 +5,7 @@ description: Pilote le montage Rushcut sans ouvrir l'app — importer les vidéo
 
 Commandes, depuis le dépôt Rushcut (`pnpm -C <dépôt> -s rushcut …` ailleurs). `<projet>` = nom du dossier, son chemin ou sa vidéo.
 
-- `status --json` : réglages, vidéos en attente dans l'inbox, et par projet `ready`, `task` (préparation ou export en cours, `erreur` si échec), `final` (fichier, date, `issues` = mots introuvables). Commencer par là.
+- `status --json` : réglages, vidéos en attente dans l'inbox, et par projet `ready`, `task` (préparation ou export en cours, `erreur` si échec), `final` (fichier, date). Commencer par là.
 - `import` : déplace chaque vidéo de l'inbox dans son propre dossier puis la prépare (plusieurs minutes par vidéo ; lancer en arrière-plan).
 - `prepare <projet>` : relance une préparation échouée.
 - `auto <projet>` : relance la passe Claude (écrase ses décisions, jamais celles de l'utilisateur).

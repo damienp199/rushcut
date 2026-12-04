@@ -28,12 +28,10 @@ export function VideoSettings({ project, update }: { project: Project; update: U
 
 /**
  * Export, sous les réglages de la vidéo : le bouton devient une barre pendant l'export (qui continue même si l'on
- * change de vidéo ou ferme l'app) ; dessous, l'erreur du dernier essai ou les mots que la vérification n'a pas
- * retrouvés dans le dernier export.
+ * change de vidéo ou ferme l'app) ; dessous, l'erreur du dernier essai.
  */
-export function ExportBox({ status, onExport, onSeek }: { status: ProjectStatus; onExport(): void; onSeek(t: number): void }) {
+export function ExportBox({ status, onExport }: { status: ProjectStatus; onExport(): void }) {
   const t = status.task?.tache === "export" ? status.task : null;
-  const issues = !t && status.final ? status.final.issues : [];
   return (
     <section aria-label="Export" className="flex flex-col gap-2 border-t border-line pt-3.5">
       {t && !t.erreur ? (
@@ -53,16 +51,6 @@ export function ExportBox({ status, onExport, onSeek }: { status: ProjectStatus;
         </button>
       )}
       {t?.erreur && <pre className="m-0 max-h-40 overflow-auto whitespace-pre-wrap text-xs text-accent">{t.erreur}</pre>}
-      {issues.length > 0 && (
-        <div className="flex flex-col gap-1 rounded-md bg-warning-soft px-2.5 py-2 text-xs">
-          <span className="font-semibold">Mots introuvables</span>
-          {issues.map((i) => (
-            <button key={i.at} className="self-start text-left underline decoration-underline" onClick={() => i.sourceAt !== undefined && onSeek(i.sourceAt)}>
-              {fmt(i.at)} — « {i.missing.join(" ")} »
-            </button>
-          ))}
-        </div>
-      )}
     </section>
   );
 }

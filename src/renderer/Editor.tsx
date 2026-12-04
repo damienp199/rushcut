@@ -39,6 +39,7 @@ export function Editor({ initial, title, listOpen, onToggleList, status }: Props
   const [sel, setSel] = useState<[number, number] | null>(null);
   const [showDeleted, setShowDeleted] = useState(false);
   const [loop, setLoop] = useState(false);
+  const [playing, setPlaying] = useState(false);
   const [editing, setEditing] = useState(false);
   const [rate, setRate] = useState(1);
   const [view, setView] = useState<View>(() => ({ from: 0, to: Math.min(initial.duration, 30) }));
@@ -50,6 +51,7 @@ export function Editor({ initial, title, listOpen, onToggleList, status }: Props
   const selRef = useRef<[number, number] | null>(null);
   const wordCount = useRef(0);
   const removeRef = useRef<() => void>(() => {});
+  const listenRef = useRef<() => void>(() => {});
   const keysRef = useRef({ toggleEmphasis: () => {}, toggleBreak: () => {}, merge: () => {} });
 
   const segs = useMemo(() => segments(project), [project]);
@@ -139,7 +141,7 @@ export function Editor({ initial, title, listOpen, onToggleList, status }: Props
       if (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT") return;
       if (e.key === " ") {
         e.preventDefault();
-        preview.current?.toggle();
+        listenRef.current();
       }
       if (e.key.toLowerCase() === "b" && e.metaKey && selRef.current) {
         e.preventDefault();
@@ -220,11 +222,15 @@ export function Editor({ initial, title, listOpen, onToggleList, status }: Props
     preview.current?.loop(loop && range ? range : null);
   }, [loop, rangeKey]);
 
+  // ▶ / Espace : pause si ça joue ; sinon la sélection (ou le raccord du passage retiré), à défaut depuis la tête de lecture.
   const listen = () => {
     follow.current = true;
-    if (loop) return preview.current?.toggle();
-    if (range) preview.current?.playRange(range.from, range.to + 0.1);
+    const p = preview.current;
+    if (!p) return;
+    if (loop || p.playing() || !range) return p.toggle();
+    p.playRange(range.from, range.to + 0.1);
   };
+  listenRef.current = listen;
   // Cliquer ailleurs casse la boucle (la lecture continue).
   const selectCut = (k: string) => {
     setLoop(false);
@@ -300,7 +306,6 @@ export function Editor({ initial, title, listOpen, onToggleList, status }: Props
             </svg>
           </button>
           <span className="truncate font-semibold">{title}</span>
-          <span className="badge whitespace-nowrap">−{Math.round(removed)} s</span>
         </div>
         <div className="flex flex-1 items-center justify-end gap-1">
           <button className="btn btn-icon" aria-label="Annuler (⌘Z)" title="Annuler (⌘Z)" onClick={undo}>
@@ -319,14 +324,9 @@ export function Editor({ initial, title, listOpen, onToggleList, status }: Props
       <div className="flex min-h-0 flex-1">
         {/* Aperçu */}
         <section aria-label="Vidéo" className="flex w-[280px] shrink-0 flex-col gap-3 overflow-y-auto border-r border-line bg-sunken p-4">
-          {src && <Preview ref={preview} project={project} segs={playSegs} src={src} montage={montageUrl} onTime={setTime} rate={rate} original={showDeleted} />}
-          <div className="flex items-center gap-2 tabular-nums">
-            <span>{fmt(toOutput(playSegs, time))}</span>
-            <span className="text-muted">/ {fmt(outputDuration(playSegs))}</span>
-            {(!montageUrl || assembling) && <span className="ml-auto h-2 w-2 animate-pulse rounded-full bg-faint" title="Assemblage de l'aperçu…" />}
-          </div>
+          {src && <Preview ref={preview} project={project} segs={playSegs} src={src} montage={montageUrl} onTime={setTime} rate={rate} original={showDeleted} onPlaying={setPlaying} />}
           <VideoSettings project={project} update={update} />
-          <ExportBox status={status} onExport={() => api.exportVideo(project)} onSeek={(t) => preview.current?.seek(t)} />
+          <ExportBox status={status} onExport={() => api.exportVideo(project)} />
         </section>
 
         {/* Centre */}
@@ -371,6 +371,15 @@ export function Editor({ initial, title, listOpen, onToggleList, status }: Props
                 target={bandTarget}
                 update={update}
                 onListen={listen}
+                isPlaying={playing}
+                clock={
+                  <>
+                    <span>{fmt(toOutput(playSegs, time))}</span>
+                    <span className="text-faint">/ {fmt(outputDuration(playSegs))}</span>
+                    <span className="badge ml-1" title="Durée retirée">−{Math.round(removed)} s</span>
+                    {(!montageUrl || assembling) && <span className="ml-1 h-2 w-2 animate-pulse rounded-full bg-faint" title="Assemblage de l'aperçu…" />}
+                  </>
+                }
                 loop={loop}
                 onToggleLoop={() => setLoop((v) => !v)}
                 rate={rate}

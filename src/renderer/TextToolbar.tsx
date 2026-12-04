@@ -43,7 +43,7 @@ const SOUND = [SPEAKER, "M15.5 8.5a5 5 0 0 1 0 7", "M19 5a10 10 0 0 1 0 14"];
 function Tool(props: { label: string; d: string[]; w?: number; on?: boolean; disabled?: boolean; onClick(): void }) {
   return (
     <button
-      className={`btn btn-icon ${props.on ? "bg-accent-soft text-accent hover:text-accent" : ""}`}
+      className="btn btn-icon toggle"
       aria-label={props.label}
       title={props.label}
       aria-pressed={props.on}

@@ -5,7 +5,7 @@ App Electron de montage d'une vidéo face caméra : Claude monte, l'utilisateur 
 ## Architecture
 
 - `src/core/` : logique pure du montage, importée par l'interface, la composition vidéo et le moteur. Pas de Node ni d'Electron. Tests Vitest à côté (`*.test.ts`).
-- `src/engine/` : pipeline. `prepare.ts` (transcription, alignement, raccord, blancs) → `autoedit.ts` (passe Claude) → `render.ts` (rendu Remotion, puis `verify.ts` retranscrit la sortie).
+- `src/engine/` : pipeline. `prepare.ts` (transcription, alignement, raccord, blancs) → `autoedit.ts` (passe Claude) → `render.ts` (rendu Remotion).
 - `regles-montage.md` : les règles éditoriales de la passe Claude (coupes, sous-titres, mise en avant, pauses, accroche), lues par `engine/autoedit.ts`.
 - `src/main/` : process Electron. `src/renderer/` : l'interface, un seul écran. `src/video/Main.tsx` : la composition Remotion, partagée par l'aperçu et le rendu.
 

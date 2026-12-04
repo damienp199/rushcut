@@ -50,7 +50,7 @@ if (command === "import") {
     for (const p of all) {
       const t = p.task;
       const what = t?.erreur ? `échec ${t.tache} : ${t.erreur}` : t ? `${t.tache} ${Math.round(t.progression * 100)} % (${t.etape})` : p.ready ? "prêt" : "à préparer";
-      const final = p.final ? ` · exporté ${new Date(p.final.date).toLocaleString("fr-CH", { dateStyle: "short", timeStyle: "short" })}${p.final.issues.length ? ` · ${p.final.issues.length} mots introuvables` : ""}` : "";
+      const final = p.final ? ` · exporté ${new Date(p.final.date).toLocaleString("fr-CH", { dateStyle: "short", timeStyle: "short" })}` : "";
       console.log(`${p.name.padEnd(36)} ${what}${final}`);
     }
   }
@@ -65,8 +65,6 @@ if (command === "import") {
 } else if (command === "export" || command === "render") {
   const out = await exportProject(source(), repoRoot);
   console.log(`→ ${out.output}`);
-  for (const i of out.issues) console.log(`  ⚠ ${i.at.toFixed(1)} s : « ${i.missing.join(" ")} » introuvable`);
-  if (out.issues.length === 0) console.log("  ✓ Vérification : aucune coupe suspecte");
 } else if (command === "valider" || command === "reprendre") {
   console.log(`→ ${validate(source(), command === "valider")}`);
 } else if (command === "cancel") {

@@ -2,26 +2,20 @@ import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Project } from "../core/project";
 import { finishFilters } from "./enhance";
-import type { Issue } from "../core/verify";
-import { modelPath } from "./config";
 import { segments } from "../core/timeline";
 import { buildFinalMontage } from "./montage";
 import { startMediaServer } from "./media-server";
 import { run } from "./run";
-import { verify } from "./verify";
 import { outputFile, workDir } from "./workspace";
 
 export interface RenderResult {
   output: string;
-  /** Coupes suspectes trouvées par la vérification. */
-  issues: Issue[];
 }
 
 /**
  * projet.json → <vidéo>_final.mp4 à la racine du projet.
  * 1. Montage continu (engine/montage.ts) : vidéo coupée, son final, finition image et son (ADR 0019).
  * 2. Remotion rend la composition src/video dessus (cadrages, sous-titres animés, accroche) ; on y remet le son du montage.
- * 3. Vérification : retranscription de la vidéo finale, coupes suspectes signalées.
  * onProgress reçoit une valeur entre 0 et 1.
  */
 export async function render(p: Project, repoRoot: string, onProgress?: (ratio: number) => void): Promise<RenderResult> {
@@ -66,8 +60,6 @@ export async function render(p: Project, repoRoot: string, onProgress?: (ratio: 
     rmSync(montage.file, { force: true });
   }
   rmSync(join(dir, "rendu-brut.mp4"), { force: true });
-  onProgress?.(0.93);
-  const issues = await verify(p, out, modelPath(repoRoot));
   onProgress?.(1);
-  return { output: out, issues };
+  return { output: out };
 }

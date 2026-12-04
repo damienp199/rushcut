@@ -1,6 +1,4 @@
-import { existsSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
-import type { Issue } from "../core/verify";
+import { existsSync, statSync } from "node:fs";
 import { autoEdit } from "./autoedit";
 import { modelPath, vadModelPath } from "./config";
 import { prepare } from "./prepare";
@@ -40,9 +38,9 @@ export async function prepareProject(source: string, repoRoot: string): Promise<
   });
 }
 
-/** projet.json enregistré → <vidéo>_final.mp4, vérifié. */
+/** projet.json enregistré → <vidéo>_final.mp4. */
 export async function exportProject(source: string, repoRoot: string): Promise<RenderResult> {
-  return runTask(source, "export", (progress) => render(loadProject(source), repoRoot, (r) => progress(r, r < 0.93 ? "Rendu" : "Vérification")));
+  return runTask(source, "export", (progress) => render(loadProject(source), repoRoot, (r) => progress(r, "Rendu")));
 }
 
 /**
@@ -98,23 +96,21 @@ export interface ProjectStatus {
   /** Validé : dossier rangé dans _final/, section Terminées. */
   done: boolean;
   task: Task | null;
-  /** Dernier export, et les mots que sa vérification n'a pas retrouvés. */
-  final: { file: string; date: string; issues: Issue[] } | null;
+  /** Dernier export. */
+  final: { file: string; date: string } | null;
 }
 
 export function status(): ProjectStatus[] {
   return listVideos().map((v) => {
     const task = readTask(v.source);
     const out = outputFile(v.source);
-    const verif = join(projectDir(v.source), "verification.json");
-    const issues = existsSync(verif) ? (JSON.parse(readFileSync(verif, "utf8")) as Issue[]) : [];
     return {
       name: v.name,
       source: v.source,
       ready: existsSync(projectFile(v.source)) && task?.tache !== "preparation",
       done: v.done,
       task,
-      final: existsSync(out) ? { file: out, date: statSync(out).mtime.toISOString(), issues } : null,
+      final: existsSync(out) ? { file: out, date: statSync(out).mtime.toISOString() } : null,
     };
   });
 }

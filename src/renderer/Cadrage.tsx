@@ -20,7 +20,11 @@ interface Props {
   project: Project;
   target: BandTarget;
   update(fn: (p: Project) => Project): void;
+  /** ▶ / Espace : la sélection si elle existe, sinon depuis la tête de lecture ; pause si ça joue. */
   onListen(): void;
+  isPlaying: boolean;
+  /** Temps de lecture et durée retirée, à côté de ▶. */
+  clock: ReactNode;
   loop: boolean;
   onToggleLoop(): void;
   rate: number;
@@ -39,10 +43,6 @@ interface Props {
   map: ReactNode;
 }
 
-const Kbd = ({ children }: { children: React.ReactNode }) => (
-  <kbd className="rounded-[4px] border border-line bg-bg px-1 font-[inherit] text-[11px] leading-4 font-medium text-muted">{children}</kbd>
-);
-
 const Icon = ({ d, size = 15 }: { d: string[]; size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     {d.map((x) => (
@@ -59,7 +59,8 @@ const fmtMs = (v: number) => (v === 0 ? "±0 ms" : `${v > 0 ? "+" : "−"}${Math
 
 /**
  * Le cadrage : l'audio de la vidéo brute, recadré sur chaque sélection ; ⌘+ / ⌘− ou pincement pour zoomer,
- * deux doigts pour défiler, ⇧Z pour recadrer, ⌥ + molette pour l'amplitude. L'écoute, la boucle (⌘L) et la vitesse (L), puis la forme
+ * deux doigts pour défiler, ⇧Z pour recadrer, ⌥ + molette pour l'amplitude. La seule commande de lecture de l'écran (▶, temps, boucle ⌘L,
+ * vitesse L), puis la forme
  * d'onde où chaque mot est un bloc entre deux frontières. Tout ce qui est hors d'un bloc est retiré ; on déplace une frontière à la
  * souris, ou avec ← → au clavier (Maj : une image).
  */
@@ -225,35 +226,33 @@ export function Cadrage(props: Props) {
 
   return (
     <section aria-label="Audio" className="flex shrink-0 flex-col gap-2.5 border-t border-line bg-sunken px-4 pt-3 pb-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <button className="btn h-[30px]" onClick={props.onListen} title="Lecture / pause">
+      <div className="flex items-center gap-1.5 tabular-nums">
+        <button
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-ink text-bg hover:opacity-90"
+          onClick={props.onListen}
+          aria-label={props.isPlaying ? "Pause (Espace)" : "Lecture (Espace)"}
+          title={props.isPlaying ? "Pause (Espace)" : "Lecture (Espace)"}
+        >
           <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <polygon points="6 4 20 12 6 20 6 4" />
+            {props.isPlaying ? <path d="M6 4h4v16H6zM14 4h4v16h-4z" /> : <path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5Z" transform="translate(1 0)" />}
           </svg>
-          Écouter <Kbd>Espace</Kbd>
         </button>
-        <button className={`btn h-[30px] ${loop ? "btn-primary" : ""}`} aria-pressed={loop} onClick={onToggleLoop}>
-          <Icon d={LOOP} />
-          Boucle <Kbd>⌘L</Kbd>
+        <span className="ml-1.5 flex items-center gap-1.5 whitespace-nowrap">{props.clock}</span>
+        <button
+          className="btn btn-icon toggle ml-auto"
+          aria-pressed={loop}
+          aria-label="Boucle (⌘L)"
+          title="Boucle (⌘L)"
+          onClick={onToggleLoop}
+        >
+          <Icon d={LOOP} size={16} />
         </button>
-        <span className="btn h-[30px] gap-0.5 py-0 pr-2 pl-[3px]" role="group" aria-label="Vitesse">
-          {[1, 2].map((r) => (
-            <button
-              key={r}
-              className={`h-[22px] w-[34px] rounded-[4px] text-xs font-semibold ${rate === r ? "bg-accent-soft text-ink shadow-[inset_0_0_0_1px_var(--accent)]" : "text-muted"}`}
-              aria-pressed={rate === r}
-              onClick={() => onRate(r)}
-            >
-              ×{r}
-            </button>
-          ))}
-          <span className="ml-1.5">
-            <Kbd>L</Kbd>
-          </span>
-        </span>
+        <button className="btn btn-icon toggle text-xs font-semibold" aria-pressed={rate === 2} aria-label="Vitesse ×2 (L)" title="Vitesse ×2 (L)" onClick={() => onRate(rate === 2 ? 1 : 2)}>
+          ×{rate}
+        </button>
         {cursors.length > 0 && (
-          <button className="btn btn-icon ml-auto h-[30px] w-[30px] border border-line bg-raised" onClick={reset} aria-label="Réinitialiser les frontières" title="Réinitialiser les frontières">
-            <Icon d={UNDO} />
+          <button className="btn btn-icon" onClick={reset} aria-label="Réinitialiser les frontières" title="Réinitialiser les frontières">
+            <Icon d={UNDO} size={16} />
           </button>
         )}
       </div>
@@ -261,7 +260,7 @@ export function Cadrage(props: Props) {
       {props.map}
       <div
         ref={box}
-        className="relative h-[170px] cursor-text overflow-hidden rounded-md border border-line bg-bg"
+        className="relative h-[150px] cursor-text overflow-hidden rounded-md border border-line bg-bg"
         onPointerDown={(e) => {
           if ((e.target as HTMLElement).closest('[role="slider"]')) return;
           const r = e.currentTarget.getBoundingClientRect();
@@ -271,14 +270,14 @@ export function Cadrage(props: Props) {
         {kept.map(({ i }) => (
           <div
             key={`b${i}`}
-            className={`absolute top-11 bottom-7 border-x border-line ${inSel(i) ? "bg-accent-soft" : "bg-hover"}`}
+            className={`absolute top-3.5 bottom-8 border-x border-line ${inSel(i) ? "bg-accent-soft" : "bg-hover"}`}
             style={{ left: pct(bounds[i]!.start), width: wpct(bounds[i]!.start, bounds[i]!.end) }}
           />
         ))}
         {gaps.map((g, k) => (
           <div
             key={`g${k}`}
-            className="absolute top-11 bottom-7 flex items-end justify-center overflow-hidden pb-0.5 text-[10px] font-semibold tabular-nums whitespace-nowrap text-muted"
+            className="absolute top-3.5 bottom-8 flex items-end justify-center overflow-hidden pb-0.5 text-[10px] font-semibold tabular-nums whitespace-nowrap text-muted"
             style={{ left: pct(g.a), width: wpct(g.a, g.b), background: "repeating-linear-gradient(135deg, var(--hover) 0 4px, transparent 4px 8px)" }}
             title={`Retiré : ${secs(g.b - g.a)}`}
           >
@@ -286,9 +285,9 @@ export function Cadrage(props: Props) {
           </div>
         ))}
         {loop && cursors.length > 0 && (
-          <div className="absolute top-[34px] h-1.5 rounded-t-[4px] border-2 border-b-0 border-accent" style={{ left: pct(loopFrom), width: wpct(loopFrom, loopTo) }} />
+          <div className="absolute top-1.5 h-1.5 rounded-t-[4px] border-2 border-b-0 border-accent" style={{ left: pct(loopFrom), width: wpct(loopFrom, loopTo) }} />
         )}
-        <div className="pointer-events-none absolute inset-x-0.5 top-11 bottom-7 flex items-center gap-px">
+        <div className="pointer-events-none absolute inset-x-0.5 top-3.5 bottom-8 flex items-center gap-px">
           {(peaks.length === bars ? peaks : Array.from({ length: bars }, () => 0.04)).map((v, k) => {
             const t = from + ((k + 0.5) / bars) * span;
             const used = inKept(t);
@@ -314,7 +313,7 @@ export function Cadrage(props: Props) {
                 if (e.key === "ArrowLeft") (e.preventDefault(), e.stopPropagation(), step(c, -1, e));
                 if (e.key === "ArrowRight") (e.preventDefault(), e.stopPropagation(), step(c, 1, e));
               }}
-              className="absolute top-10 bottom-6 z-10 flex w-3.5 -translate-x-1/2 cursor-ew-resize justify-center outline-none"
+              className="absolute top-2.5 bottom-7 z-10 flex w-3.5 -translate-x-1/2 cursor-ew-resize justify-center outline-none"
               style={{ left: pct(at(c)) }}
             >
               <div className={`h-full w-[2px] bg-info ${on ? "" : "opacity-55"}`} />
@@ -331,7 +330,7 @@ export function Cadrage(props: Props) {
           if (!nb.shared && !canClose) return null;
           return (
             <button
-              className="absolute top-[112px] z-20 flex h-6 w-7 -translate-x-1/2 items-center justify-center rounded-md border border-dashed border-faint bg-bg text-muted hover:border-accent hover:text-accent"
+              className="absolute bottom-9 z-20 flex h-6 w-7 -translate-x-1/2 items-center justify-center rounded-md border border-dashed border-faint bg-bg text-muted hover:border-accent hover:text-accent"
               style={{ left: pct(at(c)) }}
               onPointerDown={(e) => e.stopPropagation()}
               onClick={() => update((p) => ((nb.shared ? cutSilence(p, c.word, c.edge) : closeSilence(p, c.word, c.edge)), p))}
@@ -343,9 +342,9 @@ export function Cadrage(props: Props) {
           );
         })()}
         {props.time >= from && props.time <= to && (
-          <div className="pointer-events-none absolute top-0 bottom-0 z-[15] w-[2px] -translate-x-1/2 bg-ink" style={{ left: pct(props.time) }} />
+          <div className="pointer-events-none absolute top-0 bottom-7 z-[15] w-[2px] -translate-x-1/2 bg-ink" style={{ left: pct(props.time) }} />
         )}
-        <div className="pointer-events-none absolute inset-x-0 bottom-1 h-[18px] text-xs">
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-7 border-t border-line text-xs leading-7">
           {visible.map(({ w, i }) => {
             const a = w.cut ? w.start : bounds[i]!.start;
             const b = w.cut ? w.end : bounds[i]!.end;
@@ -353,7 +352,7 @@ export function Cadrage(props: Props) {
             return (
               <span
                 key={`l${i}`}
-                className={`absolute truncate text-center ${w.cut ? "text-faint line-through" : inSel(i) ? "font-semibold text-ink" : "text-muted"}`}
+                className={`absolute truncate px-0.5 text-center ${w.cut ? "text-faint line-through" : inSel(i) ? "font-semibold text-ink" : "text-muted"}`}
                 style={{ left: pct(a), width: wpct(a, b) }}
               >
                 {w.text.trim() || "≈"}

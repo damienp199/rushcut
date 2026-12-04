@@ -24,7 +24,7 @@ if (!("rushcut" in window)) {
         const progression = p.task.progression + 0.02;
         if (progression < 1) return { ...p, task: { ...p.task, progression } };
         clearInterval(timer);
-        return p.task.tache === "export" ? { ...p, task: null, final: { file: "/dev/final.mp4", date: new Date().toISOString(), issues: [] } } : { ...p, task: null, ready: true };
+        return p.task.tache === "export" ? { ...p, task: null, final: { file: "/dev/final.mp4", date: new Date().toISOString() } } : { ...p, task: null, ready: true };
       });
       emit();
     }, 300);

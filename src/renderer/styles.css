@@ -102,6 +102,8 @@ body {
 .btn-danger { color: var(--accent); }
 .btn-icon { width: 30px; height: 28px; padding: 0; justify-content: center; border: 0; background: transparent; color: var(--text-muted); }
 .btn-icon:hover { color: var(--text); }
+/* Bouton icône à bascule : accent quand il est activé. */
+.btn-icon.toggle[aria-pressed="true"] { color: var(--accent); background: var(--accent-soft); }
 .badge { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 12px; font-weight: 500; color: var(--text-muted); background: var(--hover); white-space: nowrap; }
 .badge-info { color: var(--info); background: var(--info-soft); }
 .badge-accent { color: var(--accent); background: var(--accent-soft); }
