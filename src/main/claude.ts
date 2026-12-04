@@ -40,9 +40,19 @@ ${history.length ? `Échange précédent :\n${history.slice(-8).map((t) => `${t.
 
 Réponds UNIQUEMENT avec un objet JSON : {"reponse": "une ou deux phrases en français sur ce que tu fais", "operations": [...]}`;
 
+/** Demande en cours, que le bouton stop interrompt. */
+let pending: AbortController | null = null;
+export function stopClaude(): void {
+  pending?.abort();
+}
+
 /** Le chat : Claude voit les briques et la sélection, et répond par des opérations que l'app applique. */
 export async function askClaude(project: Project, message: string, sel: [number, number] | null, history: ChatTurn[]): Promise<ChatAnswer> {
-  const { stdout } = await run("claude", ["-p", prompt(project, sel, history, message), "--output-format", "json"], undefined, projectDir(project.source));
+  const abort = new AbortController();
+  pending = abort;
+  const { stdout } = await run("claude", ["-p", prompt(project, sel, history, message), "--output-format", "json"], undefined, projectDir(project.source), abort.signal).finally(
+    () => pending === abort && (pending = null),
+  );
   const answer = String((JSON.parse(stdout) as { result?: string }).result ?? "");
   try {
     const json = JSON.parse(answer.slice(answer.indexOf("{"), answer.lastIndexOf("}") + 1)) as { reponse?: string; operations?: Op[] };

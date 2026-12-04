@@ -11,7 +11,7 @@ import { cancelTask } from "../engine/tasks";
 import { config, loadProject, projectDir, projectRoot, projectFile, readProject, saveProject, setConfig, workspaceDir } from "../engine/workspace";
 import type { Look } from "../core/project";
 import { startMediaServer } from "../engine/media-server";
-import { askClaude, type ChatTurn } from "./claude";
+import { askClaude, stopClaude, type ChatTurn } from "./claude";
 
 const repoRoot = join(__dirname, "..");
 let win: BrowserWindow | null = null;
@@ -143,6 +143,7 @@ ipcMain.handle("montage", async (_e, project: Project) => {
 ipcMain.handle("reveal", (_e, path: string) => shell.showItemInFolder(path));
 ipcMain.handle("open-workspace", () => shell.openPath(workspaceDir()));
 ipcMain.handle("ask-claude", (_e, project: Project, message: string, sel: [number, number] | null, history: ChatTurn[]) => askClaude(project, message, sel, history));
+ipcMain.handle("stop-claude", () => stopClaude());
 
 app.whenReady().then(() => {
   // Fenêtre à la taille de l'écran disponible (pas une taille fixe qui bloque l'agrandissement), plein écran

@@ -73,6 +73,7 @@ if (!("rushcut" in window)) {
       reply: "(mode développement)",
       ops: sel ? [{ op: "mot_cle" as const, de: sel[0], a: sel[1], oui: true }] : [],
     }),
+    stopClaude: async () => {},
     onProjectChanged: noop,
     onOpenVideo: noop,
   };

@@ -36,16 +36,25 @@ export interface RunResult {
   stderr: string;
 }
 
-/** Lance un programme et attend sa fin. onStdout reçoit la sortie au fil de l'eau. */
+/** Lance un programme et attend sa fin. onStdout reçoit la sortie au fil de l'eau ; `signal` l'arrête (et ses descendants). */
 export function run(
   cmd: string,
   args: string[],
   onStdout?: (chunk: string) => void,
   cwd?: string,
+  signal?: AbortSignal,
 ): Promise<RunResult> {
   return new Promise((resolve, reject) => {
     const child = spawn(cmd, args, { env: withHomebrewPath(process.env), cwd, stdio: ["ignore", "pipe", "pipe"], detached: true });
     track(child);
+    signal?.addEventListener("abort", () => {
+      try {
+        // Lancé détaché : tout son groupe de processus s'arrête avec lui.
+        if (child.pid) process.kill(-child.pid, "SIGTERM");
+      } catch {
+        // Déjà terminé.
+      }
+    });
     let stdout = "";
     let stderr = "";
     child.stdout.on("data", (d: Buffer) => {
