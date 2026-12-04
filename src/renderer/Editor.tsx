@@ -12,7 +12,7 @@ import { Document } from "./Document";
 import { ClaudeBar } from "./ClaudeBar";
 import { CommandBar } from "./CommandBar";
 import { MiniCarte } from "./MiniCarte";
-import { ExportBox, VideoSettings } from "./Panels";
+import { ExportBox } from "./Panels";
 import { Preview, type PreviewHandle } from "./Preview";
 import { TextToolbar } from "./TextToolbar";
 
@@ -29,8 +29,7 @@ interface Props {
 }
 
 /**
- * L'écran de montage. À gauche, ce qui vaut pour toute la vidéo (aperçu, accroche, export) ; au centre le
- * texte, puis la forme d'onde (frontières des mots) ; tout en bas, la barre de commandes unique (lecture,
+ * L'écran de montage. À gauche, l'aperçu et l'export ; au centre l'accroche et le texte, puis la forme d'onde (frontières des mots) ; tout en bas, la barre de commandes unique (lecture,
  * texte, son, Claude).
  */
 export function Editor({ initial, title, listOpen, onToggleList, status }: Props) {
@@ -317,7 +316,6 @@ export function Editor({ initial, title, listOpen, onToggleList, status }: Props
         {/* Aperçu */}
         <section aria-label="Vidéo" className="flex w-[280px] shrink-0 flex-col gap-3 overflow-y-auto border-r border-line bg-sunken p-4">
           {src && <Preview ref={preview} project={project} segs={playSegs} src={src} montage={montageUrl} onTime={setTime} rate={rate} original={showDeleted} onPlaying={setPlaying} />}
-          <VideoSettings project={project} update={update} />
           <ExportBox status={status} onExport={() => api.exportVideo(project)} />
         </section>
 
@@ -340,6 +338,7 @@ export function Editor({ initial, title, listOpen, onToggleList, status }: Props
               if (text && sel) update((p) => (correctText(p, sel[0], sel[1], text), p));
             }}
             onRemoveBreak={(i) => update((p) => ((p.words[i]!.breakAfter = false), p))}
+            onHook={(hook) => update((p) => ({ ...p, hook }))}
           />
           <Cadrage
             project={project}

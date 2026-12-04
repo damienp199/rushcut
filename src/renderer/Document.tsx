@@ -18,6 +18,8 @@ interface Props {
   /** Correction en cours : la sélection devient un champ, sur place. */
   editing: boolean;
   /** Fin de la correction : le nouveau texte, ou null (annulée). */
+  /** Accroche, tapée tout en haut du texte. */
+  onHook(hook: string): void;
   onCorrect(text: string | null): void;
   /** Clic sur une fin de sous-titre « | » : la retirer. */
   onRemoveBreak(i: number): void;
@@ -38,7 +40,7 @@ export const secs = (v: number) => `${v.toFixed(v < 10 ? 2 : 1).replace(".", ","
  * Mots : glisser = sélectionner et boucler (la bande du bas et la colonne de droite l'éditent) ; clic = aller au
  * mot ; Maj+clic = étendre la sélection.
  */
-export function Document({ project, cuts, time, selected, showDeleted, onSelectCut, sel, onSel, seek, onEdit, onRemoveBreak, editing, onCorrect }: Props) {
+export function Document({ project, cuts, time, selected, showDeleted, onSelectCut, sel, onSel, seek, onEdit, onRemoveBreak, editing, onCorrect, onHook }: Props) {
   // Sélection au glissé : ancre au mousedown, extension au survol tant que le bouton est enfoncé.
   const drag = useRef<{ anchor: number; last: number } | null>(null);
   useEffect(() => {
@@ -94,6 +96,18 @@ export function Document({ project, cuts, time, selected, showDeleted, onSelectC
 
   return (
     <div ref={box} className="min-h-0 flex-1 overflow-y-auto px-8 py-6">
+      {/* L'accroche, en titre du texte : elle défile avec lui. */}
+      <input
+        className="bare mx-auto mb-3 block w-full max-w-[700px] border-b border-line bg-transparent pb-2 font-[inherit] text-[20px] font-semibold text-ink placeholder:font-normal placeholder:text-faint"
+        placeholder="Accroche"
+        aria-label="Accroche"
+        value={project.hook}
+        onChange={(e) => onHook(e.target.value)}
+        onKeyDown={(e) => {
+          e.stopPropagation();
+          if (e.key === "Enter" || e.key === "Escape") e.currentTarget.blur();
+        }}
+      />
       <div className="mx-auto max-w-[700px] select-none text-[17px] leading-[2.1]">
         {groupSelection(items.map((it) => {
           if (it.type === "cut") {
