@@ -33,6 +33,31 @@ const SOUND = [SPEAKER, "M15.5 8.5a5 5 0 0 1 0 7", "M19 5a10 10 0 0 1 0 14"];
 /** Deux bornes et une flèche retour : les frontières reviennent en automatique. */
 const FRONTIERS = ["M5 4H3v16h2", "M19 4h2v16h-2", "M16 12a4 4 0 1 1-1.2-2.85", "M16 6.5v3h-3"];
 
+/** ▶ / ⏸ rond, la commande de lecture de l'app (montage et revue). */
+export function PlayButton({ playing, onClick }: { playing: boolean; onClick(): void }) {
+  return (
+    <button
+      className="mr-1.5 flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-ink text-bg hover:opacity-90"
+      onClick={onClick}
+      aria-label={playing ? "Pause (Espace)" : "Lecture (Espace)"}
+      title={playing ? "Pause (Espace)" : "Lecture (Espace)"}
+    >
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        {playing ? <path d="M6 4h4v16H6zM14 4h4v16h-4z" /> : <path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5Z" transform="translate(1 0)" />}
+      </svg>
+    </button>
+  );
+}
+
+/** Vitesse : ×1, ou ×2 en accent (L). */
+export function RateButton({ rate, onRate }: { rate: number; onRate(r: number): void }) {
+  return (
+    <button className="btn btn-icon toggle ml-1.5 text-xs font-semibold" aria-pressed={rate === 2} aria-label="Vitesse ×2 (L)" title="Vitesse ×2 (L)" onClick={() => onRate(rate === 2 ? 1 : 2)}>
+      ×{rate}
+    </button>
+  );
+}
+
 const Sep = () => <span className="mx-2.5 h-[22px] w-px shrink-0 bg-line" />;
 
 /**
@@ -43,26 +68,9 @@ export function CommandBar(props: Props) {
   return (
     <footer className="flex h-[52px] shrink-0 items-center border-t border-line bg-bar px-3">
       <div className="flex items-center gap-1 tabular-nums" role="group" aria-label="Lecture">
-        <button
-          className="mr-1.5 flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-ink text-bg hover:opacity-90"
-          onClick={props.onPlay}
-          aria-label={props.playing ? "Pause (Espace)" : "Lecture (Espace)"}
-          title={props.playing ? "Pause (Espace)" : "Lecture (Espace)"}
-        >
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            {props.playing ? <path d="M6 4h4v16H6zM14 4h4v16h-4z" /> : <path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5Z" transform="translate(1 0)" />}
-          </svg>
-        </button>
+        <PlayButton playing={props.playing} onClick={props.onPlay} />
         <span className="flex items-center gap-1.5 whitespace-nowrap">{props.clock}</span>
-        <button
-          className="btn btn-icon toggle ml-1.5 text-xs font-semibold"
-          aria-pressed={props.rate === 2}
-          aria-label="Vitesse ×2 (L)"
-          title="Vitesse ×2 (L)"
-          onClick={() => props.onRate(props.rate === 2 ? 1 : 2)}
-        >
-          ×{props.rate}
-        </button>
+        <RateButton rate={props.rate} onRate={props.onRate} />
         <button
           className="switch switch-icon ml-1"
           role="switch"
