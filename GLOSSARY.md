@@ -80,7 +80,7 @@ Texte affiché au début de la vidéo pour retenir le spectateur ; s'écrit en t
 _Avoid_ : hook (hors code), titre
 
 **Fusionner** :
-Coller deux mots voisins en un seul (sans espace), quand la transcription en a fait deux.
+Faire un seul mot de deux mots voisins, quand la transcription en a fait deux : on corrige les deux mots en retirant l'espace.
 
 ## Interface
 

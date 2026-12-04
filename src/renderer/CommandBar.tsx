@@ -66,7 +66,7 @@ const Sep = () => <span className="mx-2.5 h-[22px] w-px shrink-0 bg-line" />;
  */
 export function CommandBar(props: Props) {
   return (
-    <footer className="flex h-[52px] shrink-0 items-center border-t border-line bg-bar px-3">
+    <footer className="flex h-[52px] shrink-0 items-center border-t border-line bg-sunken px-3">
       <div className="flex items-center gap-1 tabular-nums" role="group" aria-label="Lecture">
         <PlayButton playing={props.playing} onClick={props.onPlay} />
         <span className="flex items-center gap-1.5 whitespace-nowrap">{props.clock}</span>

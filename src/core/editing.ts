@@ -162,15 +162,3 @@ export function correctText(p: Project, a: number, b: number, text: string): voi
   });
   p.words.splice(a, old.length, ...fresh);
 }
-
-/** Les mots a..b se fusionnent : exactement deux (jamais une phrase entière), tous deux gardés ou tous deux retirés. */
-export function canMerge(p: Project, a: number, b: number): boolean {
-  const ws = p.words.slice(a, b + 1);
-  return ws.length === 2 && ws.every((w) => !!w.cut === !!ws[0]!.cut);
-}
-
-/** Fusionne les mots a..b en un seul (textes collés sans espace), du début du premier à la fin du dernier. */
-export function mergeWords(p: Project, a: number, b: number): void {
-  if (!canMerge(p, a, b)) return;
-  correctText(p, a, b, p.words.slice(a, b + 1).map((w) => w.text.trim()).join(""));
-}

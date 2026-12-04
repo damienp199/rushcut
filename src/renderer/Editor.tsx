@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { keepPause, keptBounds } from "../core/bounds";
 import { cutList, type Cut } from "../core/cutlist";
-import { correctText, mergeWords } from "../core/editing";
+import { correctText } from "../core/editing";
 import type { Project } from "../core/project";
 import { FPS, outputSize } from "../core/style";
 import { montageKey, originalSegments, outputDuration, segments, toOutput } from "../core/timeline";
@@ -52,7 +52,7 @@ export function Editor({ initial, nav, status, onReview }: Props) {
   const wordCount = useRef(0);
   const removeRef = useRef<() => void>(() => {});
   const listenRef = useRef<() => void>(() => {});
-  const keysRef = useRef({ toggleEmphasis: () => {}, toggleBreak: () => {}, merge: () => {} });
+  const keysRef = useRef({ toggleEmphasis: () => {}, toggleBreak: () => {} });
 
   const segs = useMemo(() => segments(project), [project]);
   // Ce que joue l'aperçu : le montage, ou la source entière quand les passages retirés sont affichés.
@@ -148,10 +148,6 @@ export function Editor({ initial, nav, status, onReview }: Props) {
         e.preventDefault();
         keysRef.current.toggleEmphasis();
       }
-      if (e.key.toLowerCase() === "j" && e.metaKey && selRef.current) {
-        e.preventDefault();
-        keysRef.current.merge();
-      }
       // Entrée sur un bouton l'active : ce n'est pas une fin de sous-titre.
       if (e.key === "Enter" && !e.metaKey && selRef.current && t.tagName !== "BUTTON") {
         e.preventDefault();
@@ -213,6 +209,19 @@ export function Editor({ initial, nav, status, onReview }: Props) {
     const to = target.right < n ? bounds[target.right]!.end : target.end;
     return { from: toOutput(playSegs, from), to: Math.max(toOutput(playSegs, from) + 0.2, toOutput(playSegs, to)) };
   }, [project, playSegs, bounds, sel, selAllCut, bandTarget.cut?.key]);
+  // La sélection en temps source, pour la mini-carte : des bornes des mots gardés (ou des mots retirés eux-mêmes).
+  const selRange = useMemo(() => {
+    if (!sel) return null;
+    let start = Infinity;
+    let end = -Infinity;
+    for (let i = sel[0]; i <= sel[1]; i++) {
+      const w = project.words[i]!;
+      const b = w.cut ? w : bounds[i]!;
+      start = Math.min(start, b.start);
+      end = Math.max(end, b.end);
+    }
+    return { start, end };
+  }, [project, bounds, sel]);
   const rangeKey = range ? `${range.from.toFixed(3)}-${range.to.toFixed(3)}` : "";
   // Plusieurs mots sélectionnés = boucle sur eux ; un seul mot ou rien : la lecture continue.
   const loop = !!sel && sel[1] > sel[0] && !!range;
@@ -274,13 +283,8 @@ export function Editor({ initial, nav, status, onReview }: Props) {
       return p;
     });
   };
-  const merge = () => {
-    if (!sel) return;
-    update((p) => (mergeWords(p, sel[0], sel[1]), p));
-    setSel([sel[0], sel[0]]);
-  };
   removeRef.current = remove;
-  keysRef.current = { toggleEmphasis, toggleBreak, merge };
+  keysRef.current = { toggleEmphasis, toggleBreak };
 
 
   // Aperçu au plus grand dans la zone au-dessus de la forme d'onde (pleine largeur).
@@ -375,14 +379,13 @@ export function Editor({ initial, nav, status, onReview }: Props) {
           project={project}
           target={bandTarget}
           update={update}
-          loop={loop}
           time={time}
           onSeek={(t) => preview.current?.seek(t)}
           playing={() => preview.current?.playing() ?? false}
           view={view}
           onView={setView}
           follow={follow}
-          map={<MiniCarte source={project.source} duration={project.duration} cuts={cuts} time={time} selected={selected} onSelect={selectCut} view={view} onView={(v) => ((follow.current = false), setView(v))} />}
+          map={<MiniCarte source={project.source} duration={project.duration} cuts={cuts} time={time} selected={selected} onSelect={selectCut} view={view} onView={(v) => ((follow.current = false), setView(v))} selection={selRange} />}
         />
       </div>
 
@@ -412,7 +415,6 @@ export function Editor({ initial, nav, status, onReview }: Props) {
             onToggleEmphasis={toggleEmphasis}
             onToggleBreak={toggleBreak}
             onEditing={setEditing}
-            onMerge={merge}
           />
         }
         canResetFrontiers={frontiers.length > 0}

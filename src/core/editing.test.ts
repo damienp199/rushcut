@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyEdit, canMerge, correctText, cutGroups, cutSummary, mergeWords } from "./editing";
+import { applyEdit, correctText, cutGroups, cutSummary } from "./editing";
 import { parseProject } from "./project";
 
 const project = () =>
@@ -77,21 +77,10 @@ describe("correction du texte", () => {
     expect(p.words[3]!.endOffset).toBe(50);
   });
 
-  it("fusionne deux mots en un, sur toute leur durée", () => {
+  it("sans l'espace, deux mots n'en font plus qu'un, sur toute leur durée", () => {
     const p = proj();
-    mergeWords(p, 1, 2);
+    correctText(p, 1, 2, "flotvient");
     expect(p.words.map((w) => w.text.trim())).toEqual(["il", "flotvient", "vite"]);
     expect([p.words[1]!.start, p.words[1]!.end, p.words[1]!.endOffset]).toEqual([1, 3, 50]);
-  });
-
-  it("ne fusionne que deux mots", () => {
-    expect(canMerge(proj(), 0, 2)).toBe(false);
-  });
-
-  it("ne fusionne pas un mot gardé avec un mot retiré", () => {
-    const p = proj();
-    expect(canMerge(p, 2, 3)).toBe(false);
-    mergeWords(p, 2, 3);
-    expect(p.words).toHaveLength(4);
   });
 });

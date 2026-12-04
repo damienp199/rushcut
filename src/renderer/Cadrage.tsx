@@ -20,8 +20,6 @@ interface Props {
   project: Project;
   target: BandTarget;
   update(fn: (p: Project) => Project): void;
-  /** Plusieurs mots sélectionnés : la lecture boucle sur eux (crochet au-dessus de la forme d'onde). */
-  loop: boolean;
   /** Position de lecture (temps source) : la tête de lecture suit l'écoute. */
   time: number;
   /** Clic sur la forme d'onde : la lecture se place là (et continue si elle jouait). */
@@ -87,7 +85,7 @@ export function resetFrontiers(p: Project, cursors: Cursor[]): Project {
  * souris, ou avec ← → au clavier (Maj : une image).
  */
 export function Cadrage(props: Props) {
-  const { project, target, update, loop, view, onView } = props;
+  const { project, target, update, view, onView } = props;
   const duration = project.duration;
   const words = project.words;
   const n = words.length;
@@ -202,7 +200,13 @@ export function Cadrage(props: Props) {
   const kept = visible.filter(({ w }) => !w.cut);
   const inKept = (t: number) => kept.some(({ i }) => t >= bounds[i]!.start && t <= bounds[i]!.end);
   const inSel = (i: number) => (sel ? i >= sel[0] && i <= sel[1] : cut?.words ? i >= cut.words[0] && i <= cut.words[1] : false);
-  const gaps = kept.slice(0, -1).map(({ i }, k) => ({ a: bounds[i]!.end, b: bounds[kept[k + 1]!.i]!.start })).filter((g) => g.b - g.a > 0.005);
+  // Passages retirés (hachurés) : entre deux mots gardés de toute la vidéo, pas seulement de ceux à l'écran, pour
+  // qu'un passage coupé par le bord de la vue reste hachuré.
+  const allKept = words.flatMap((w, i) => (w.cut ? [] : [i]));
+  const edges = [0, ...allKept.flatMap((i) => [bounds[i]!.start, bounds[i]!.end]), duration];
+  const gaps: { a: number; b: number }[] = [];
+  for (let k = 0; k < edges.length; k += 2) gaps.push({ a: edges[k]!, b: edges[k + 1]! });
+  const shownGaps = gaps.filter((g) => g.b - g.a > 0.005 && g.b > from && g.a < to);
 
   // Glisser une frontière.
   const drag = useRef<{ c: Cursor; x0: number; v0: number } | null>(null);
@@ -221,8 +225,6 @@ export function Cadrage(props: Props) {
   const onUp = () => (drag.current = null);
   const step = (c: Cursor, dir: 1 | -1, e: { shiftKey: boolean }) => setOffset(c, offset(c) + dir * (e.shiftKey ? 33 : 10));
 
-  const loopFrom = cursors.length ? Math.min(...cursors.map(at)) : from;
-  const loopTo = cursors.length ? Math.max(...cursors.map(at)) : to;
 
   return (
     <section aria-label="Audio" className="flex shrink-0 flex-col gap-2.5 border-t border-line bg-sunken px-4 pt-3 pb-3">
@@ -243,7 +245,7 @@ export function Cadrage(props: Props) {
             style={{ left: pct(bounds[i]!.start), width: wpct(bounds[i]!.start, bounds[i]!.end) }}
           />
         ))}
-        {gaps.map((g, k) => (
+        {shownGaps.map((g, k) => (
           <div
             key={`g${k}`}
             className="absolute top-3.5 bottom-8 flex items-end justify-center overflow-hidden pb-0.5 text-[10px] font-semibold tabular-nums whitespace-nowrap text-muted"
@@ -253,9 +255,6 @@ export function Cadrage(props: Props) {
             {px(g.b - g.a) >= 36 ? `−${secs(g.b - g.a)}` : ""}
           </div>
         ))}
-        {loop && cursors.length > 0 && (
-          <div className="absolute top-1.5 h-1.5 rounded-t-[4px] border-2 border-b-0 border-accent" style={{ left: pct(loopFrom), width: wpct(loopFrom, loopTo) }} />
-        )}
         <div className="pointer-events-none absolute inset-x-0.5 top-3.5 bottom-8 flex items-center gap-px">
           {(peaks.length === bars ? peaks : Array.from({ length: bars }, () => 0.04)).map((v, k) => {
             const t = from + ((k + 0.5) / bars) * span;

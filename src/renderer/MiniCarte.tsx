@@ -28,13 +28,15 @@ interface Props {
   onSelect(key: string): void;
   view: View;
   onView(v: View): void;
+  /** Mots sélectionnés (temps source), en fond d'accent comme sur la forme d'onde. */
+  selection: { start: number; end: number } | null;
 }
 
 /**
- * Toute la vidéo brute : forme d'onde, passages retirés (cliquables) et, encadrée, la portion montrée
+ * Toute la vidéo brute : forme d'onde, passages retirés (cliquables), la sélection en fond d'accent et, encadrée, la portion montrée
  * par le cadrage. On glisse le cadre pour défiler, ses bords pour zoomer ; un clic ailleurs y centre le cadre.
  */
-export function MiniCarte({ source, duration, cuts, time, selected, onSelect, view, onView }: Props) {
+export function MiniCarte({ source, duration, cuts, time, selected, onSelect, view, onView, selection }: Props) {
   const [box, width] = useWidth<HTMLDivElement>();
   const bars = Math.max(1, Math.floor(width / 2));
   const [peaks, setPeaks] = useState<number[]>([]);
@@ -90,7 +92,7 @@ export function MiniCarte({ source, duration, cuts, time, selected, onSelect, vi
       </div>
       <div
         data-part="body"
-        className="absolute top-0 bottom-0 cursor-grab rounded-[3px] border-2 border-muted bg-hover active:cursor-grabbing"
+        className="absolute top-0 bottom-0 cursor-grab bg-hover active:cursor-grabbing"
         style={{ left: pct(view.from), width: pct(view.to - view.from) }}
       />
       {cuts
@@ -105,6 +107,14 @@ export function MiniCarte({ source, duration, cuts, time, selected, onSelect, vi
             style={{ left: pct(c.start), width: pct(Math.max(0, c.end - c.start)) }}
           />
         ))}
+      {selection && (
+        <div
+          className="pointer-events-none absolute top-0 bottom-0 z-[4] min-w-[2px] bg-accent-soft"
+          style={{ left: pct(selection.start), width: pct(Math.max(0, selection.end - selection.start)) }}
+        />
+      )}
+      {/* Le cadre par-dessus les passages retirés : il reste entier. */}
+      <div className="pointer-events-none absolute top-0 bottom-0 z-[5] rounded-[3px] border-2 border-muted" style={{ left: pct(view.from), width: pct(view.to - view.from) }} />
       <div data-part="l" className="absolute top-0 bottom-0 z-10 w-2 -translate-x-1/2 cursor-ew-resize" style={{ left: pct(view.from) }} />
       <div data-part="r" className="absolute top-0 bottom-0 z-10 w-2 -translate-x-1/2 cursor-ew-resize" style={{ left: pct(view.to) }} />
       <div className="pointer-events-none absolute top-0 bottom-0 z-10 w-[2px] bg-ink" style={{ left: pct(time) }} />

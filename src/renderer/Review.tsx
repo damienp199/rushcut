@@ -80,7 +80,6 @@ export function Review({ status, onValidate, onRetouch }: { status: ProjectStatu
             key={`${file}${status.final?.date}`}
             ref={video}
             src={url}
-            autoPlay
             className="max-h-full max-w-full cursor-pointer rounded-[10px]"
             onClick={toggle}
             onPlay={() => setPlaying(true)}
@@ -111,7 +110,7 @@ export function Review({ status, onValidate, onRetouch }: { status: ProjectStatu
           />
         </div>
       </div>
-      <footer className="flex h-[52px] shrink-0 items-center gap-1 border-t border-line bg-bar px-3 tabular-nums">
+      <footer className="flex h-[52px] shrink-0 items-center gap-1 border-t border-line bg-sunken px-3 tabular-nums">
         <PlayButton playing={playing} onClick={toggle} />
         <span>{fmt(time)}</span>
         <span className="text-faint">/ {fmt(duration)}</span>
