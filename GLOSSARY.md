@@ -76,16 +76,19 @@ Mot mis en valeur dans les sous-titres.
 _Avoid_ : emphase, highlight
 
 **Accroche** :
-Texte affiché au début de la vidéo pour retenir le spectateur.
+Texte affiché au début de la vidéo pour retenir le spectateur ; s'écrit en tête du texte.
 _Avoid_ : hook (hors code), titre
+
+**Fusionner** :
+Coller deux mots voisins en un seul (sans espace), quand la transcription en a fait deux.
 
 ## Interface
 
 **Brique** :
-Élément du montage tel que Claude le voit dans le chat : un mot numéroté avec ses marques, ou un blanc.
+Élément du montage tel que Claude le voit quand on lui écrit : un mot numéroté avec ses marques, ou un blanc.
 
 **Opération** :
-Modification typée que Claude propose dans le chat et que l'app valide puis applique comme un geste de l'utilisateur.
+Modification typée que Claude propose en réponse et que l'app valide puis applique comme un geste de l'utilisateur.
 
 **Cadrage** :
 Forme d'onde de la vidéo brute sous le texte, recadrée sur chaque sélection ; on y zoome et on y glisse les poignées.
@@ -97,6 +100,21 @@ _Avoid_ : minimap, vue d'ensemble
 
 **Poignée** :
 Frontière de mot qu'on glisse sur le cadrage.
+
+**Crochet** :
+Bout de la sélection dans le texte, qu'on tire pour l'étendre ou la réduire.
+_Avoid_ : poignée (réservé aux frontières)
+
+**Original** :
+Mode d'écoute où l'aperçu joue la vidéo brute entière et le texte montre les passages retirés barrés ; ne change ni le projet ni l'export.
+_Avoid_ : brut (pour ce mode), aperçu complet
+
+**Boucle** :
+Lecture répétée des mots sélectionnés, dès qu'il y en a plusieurs ; il n'y a rien à activer.
+
+**Barre de commandes** :
+La barre unique en bas de l'écran : lecture, texte, son, Claude.
+_Avoid_ : toolbar, barre d'outils
 
 **Bilan** :
 Relevé de ce que l'utilisateur a corrigé après la passe Claude, pour régler le raccord et la passe.
