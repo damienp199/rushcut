@@ -29,6 +29,7 @@ const api: RushcutApi = {
   openWorkspace: () => ipcRenderer.invoke("open-workspace"),
   askClaude: (project, message, sel, history) => ipcRenderer.invoke("ask-claude", project, message, sel, history),
   onProjectChanged: listen("project-changed"),
+  onOpenVideo: listen("open-video"),
 };
 
 contextBridge.exposeInMainWorld("rushcut", api);

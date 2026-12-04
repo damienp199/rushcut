@@ -86,8 +86,13 @@ function sendStatus() {
   for (const p of now) {
     const before = last.find((b) => b.source === p.source);
     if (before?.task?.tache === "export" && !before.task.erreur && !p.task && p.final && p.final.date !== before.final?.date) {
-      const n = new Notification({ title: p.name, body: "Exporté" });
-      n.on("click", () => shell.showItemInFolder(p.final!.file));
+      const n = new Notification({ title: p.hook || p.name, body: "Exporté" });
+      // Un clic ouvre la revue de l'export dans l'app.
+      n.on("click", () => {
+        win?.show();
+        win?.focus();
+        win?.webContents.send("open-video", p.source);
+      });
       n.show();
     }
   }

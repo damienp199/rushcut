@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { keepPause, keptBounds } from "../core/bounds";
 import { cutList, type Cut } from "../core/cutlist";
 import { correctText, mergeWords } from "../core/editing";
 import type { Project } from "../core/project";
-import { FPS } from "../core/style";
+import { FPS, outputSize } from "../core/style";
 import { montageKey, originalSegments, outputDuration, segments, toOutput } from "../core/timeline";
 import type { ProjectStatus } from "../engine/pipeline";
 import type { View } from "../core/view";
@@ -21,9 +21,8 @@ const fmt = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).p
 
 interface Props {
   initial: Project;
-  title: string;
-  listOpen: boolean;
-  onToggleList(): void;
+  /** Titre de la vidéo (ouvre la palette) et activité, à gauche de l'en-tête. */
+  nav: ReactNode;
   /** État du projet sur disque : export en cours, dernier export. */
   status: ProjectStatus;
 }
@@ -32,7 +31,7 @@ interface Props {
  * L'écran de montage. À gauche, l'aperçu et l'export ; au centre l'accroche et le texte, puis la forme d'onde (frontières des mots) ; tout en bas, la barre de commandes unique (lecture,
  * texte, son, Claude).
  */
-export function Editor({ initial, title, listOpen, onToggleList, status }: Props) {
+export function Editor({ initial, nav, status }: Props) {
   const [project, setProject] = useState(initial);
   const [time, setTime] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
@@ -282,22 +281,28 @@ export function Editor({ initial, title, listOpen, onToggleList, status }: Props
   keysRef.current = { toggleEmphasis, toggleBreak, merge };
 
 
+  // Aperçu au plus grand dans sa colonne, sans déborder en hauteur (la forme d'onde est pleine largeur dessous).
+  const out = outputSize(project);
+  const wide = out.width > out.height;
+  const frame = useRef<HTMLDivElement>(null);
+  const [box, setBox] = useState({ w: 0, h: 0 });
+  useEffect(() => {
+    const el = frame.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setBox({ w: el.clientWidth, h: el.clientHeight }));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const videoWidth = Math.max(0, Math.min(box.w, (box.h * out.width) / out.height));
+
   const total = outputDuration(segs);
   const removed = project.duration - total;
 
   return (
     <div className="flex h-full flex-col">
       {/* En-tête */}
-      <header className="drag flex h-11 shrink-0 items-center gap-3 border-b border-line bg-bar px-3">
-        <div className={`flex min-w-0 flex-1 items-center gap-2 ${listOpen ? "" : "pl-16"}`}>
-          <button className="btn btn-icon" aria-label={listOpen ? "Masquer la liste des vidéos" : "Afficher la liste des vidéos"} onClick={onToggleList}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <rect width="18" height="18" x="3" y="3" rx="2" />
-              <path d="M9 3v18" />
-            </svg>
-          </button>
-          <span className="truncate font-semibold">{title}</span>
-        </div>
+      <header className="drag flex h-11 shrink-0 items-center gap-3 border-b border-line bg-bar pr-3 pl-[76px]">
+        <div className="flex min-w-0 flex-1 items-center">{nav}</div>
         <div className="flex flex-1 items-center justify-end gap-1">
           <button className="btn btn-icon" aria-label="Annuler (⌘Z)" title="Annuler (⌘Z)" onClick={undo}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -312,48 +317,54 @@ export function Editor({ initial, title, listOpen, onToggleList, status }: Props
         </div>
       </header>
 
-      <div className="flex min-h-0 flex-1">
-        {/* Aperçu */}
-        <section aria-label="Vidéo" className="flex w-[280px] shrink-0 flex-col gap-3 overflow-y-auto border-r border-line bg-sunken p-4">
-          {src && <Preview ref={preview} project={project} segs={playSegs} src={src} montage={montageUrl} onTime={setTime} rate={rate} original={showDeleted} onPlaying={setPlaying} />}
-          <ExportBox status={status} onExport={() => api.exportVideo(project)} />
-        </section>
-
-        {/* Centre */}
-        <div className="flex min-w-0 flex-1 flex-col">
-          <Document
-            project={project}
-            cuts={cuts}
-            time={time}
-            selected={selected}
-            showDeleted={showDeleted}
-            onSelectCut={selectCut}
-            sel={sel}
-            onSel={selectWords}
-            seek={(t) => preview.current?.seek(t)}
-            onEdit={() => setEditing(true)}
-            editing={editing}
-            onCorrect={(text) => {
-              setEditing(false);
-              if (text && sel) update((p) => (correctText(p, sel[0], sel[1], text), p));
-            }}
-            onRemoveBreak={(i) => update((p) => ((p.words[i]!.breakAfter = false), p))}
-            onHook={(hook) => update((p) => ({ ...p, hook }))}
-          />
-          <Cadrage
-            project={project}
-            target={bandTarget}
-            update={update}
-            loop={loop}
-            time={time}
-            onSeek={(t) => preview.current?.seek(t)}
-            playing={() => preview.current?.playing() ?? false}
-            view={view}
-            onView={setView}
-            follow={follow}
-            map={<MiniCarte source={project.source} duration={project.duration} cuts={cuts} time={time} selected={selected} onSelect={selectCut} view={view} onView={(v) => ((follow.current = false), setView(v))} />}
-          />
+      <div className="flex min-h-0 flex-1 flex-col">
+        <div className="flex min-h-0 flex-1">
+          {/* Aperçu : toujours à gauche ; la colonne s'élargit pour une vidéo en paysage. */}
+          <section aria-label="Vidéo" className="flex shrink-0 flex-col gap-3 border-r border-line bg-sunken p-4" style={{ width: wide ? 500 : 280 }}>
+            <div ref={frame} className="flex min-h-0 flex-1 items-start justify-center">
+              {src && (
+                <div style={{ width: videoWidth }}>
+                  <Preview ref={preview} project={project} segs={playSegs} src={src} montage={montageUrl} onTime={setTime} rate={rate} original={showDeleted} onPlaying={setPlaying} />
+                </div>
+              )}
+            </div>
+            <ExportBox status={status} onExport={() => api.exportVideo(project)} />
+          </section>
+          <div className="flex min-w-0 flex-1 flex-col">
+            <Document
+              project={project}
+              cuts={cuts}
+              time={time}
+              selected={selected}
+              showDeleted={showDeleted}
+              onSelectCut={selectCut}
+              sel={sel}
+              onSel={selectWords}
+              seek={(t) => preview.current?.seek(t)}
+              onEdit={() => setEditing(true)}
+              editing={editing}
+              onCorrect={(text) => {
+                setEditing(false);
+                if (text && sel) update((p) => (correctText(p, sel[0], sel[1], text), p));
+              }}
+              onRemoveBreak={(i) => update((p) => ((p.words[i]!.breakAfter = false), p))}
+              onHook={(hook) => update((p) => ({ ...p, hook }))}
+            />
+          </div>
         </div>
+        <Cadrage
+          project={project}
+          target={bandTarget}
+          update={update}
+          loop={loop}
+          time={time}
+          onSeek={(t) => preview.current?.seek(t)}
+          playing={() => preview.current?.playing() ?? false}
+          view={view}
+          onView={setView}
+          follow={follow}
+          map={<MiniCarte source={project.source} duration={project.duration} cuts={cuts} time={time} selected={selected} onSelect={selectCut} view={view} onView={(v) => ((follow.current = false), setView(v))} />}
+        />
       </div>
 
       <CommandBar

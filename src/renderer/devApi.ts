@@ -31,8 +31,11 @@ if (!("rushcut" in window)) {
   };
   const ready = fixture.then((p) => {
     projects = [
-      { name: "nouvelle-video", source: "/dev/nouvelle.mp4", ready: false, done: false, task: task("preparation", 0.1), final: null },
-      { name: "20261130-DgW9pcxiF9t", source: p.source, ready: true, done: false, task: null, final: null },
+      { name: "nouvelle-video", source: "/dev/nouvelle.mp4", ready: false, done: false, task: task("preparation", 0.1), final: null, hook: "", wide: false, edited: null },
+      { name: "20261130-DgW9pcxiF9t", source: p.source, ready: true, done: false, task: null, final: null, hook: p.hook.trim(), wide: false, edited: null },
+      { name: "IMG_1443", source: "/dev/IMG_1443.mp4", ready: true, done: false, task: null, final: { file: "/dev/final.mp4", date: new Date().toISOString() }, hook: "Le flow, c'est une échelle", wide: false, edited: null },
+      { name: "IMG_1421", source: "/dev/IMG_1421.mp4", ready: false, done: false, task: { ...task("preparation", 0.3), erreur: "whisper introuvable" }, final: null, hook: "", wide: false, edited: null },
+      { name: "IMG_1300", source: "/dev/IMG_1300.mp4", ready: true, done: true, task: null, final: { file: "/dev/final.mp4", date: new Date().toISOString() }, hook: "Une vidéo terminée", wide: false, edited: null },
     ];
     tick("/dev/nouvelle.mp4");
   });
@@ -71,6 +74,7 @@ if (!("rushcut" in window)) {
       ops: sel ? [{ op: "mot_cle" as const, de: sel[0], a: sel[1], oui: true }] : [],
     }),
     onProjectChanged: noop,
+    onOpenVideo: noop,
   };
   (window as unknown as { rushcut: RushcutApi }).rushcut = api;
 }

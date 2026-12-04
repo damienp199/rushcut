@@ -36,6 +36,8 @@ export interface RushcutApi {
   openWorkspace(): Promise<void>;
   /** Chat : Claude voit les briques et la sélection, et renvoie des opérations à appliquer. */
   askClaude(project: Project, message: string, sel: [number, number] | null, history: ChatTurn[]): Promise<ChatAnswer>;
+  /** Ouvrir une vidéo (clic sur la notification de fin d'export). */
+  onOpenVideo(cb: (source: string) => void): () => void;
   /** Le projet ouvert a été modifié hors de l'app (par Claude). */
   onProjectChanged(cb: (project: Project) => void): () => void;
 }

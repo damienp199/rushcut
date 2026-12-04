@@ -112,6 +112,16 @@ _Avoid_ : brut (pour ce mode), aperçu complet
 **Boucle** :
 Lecture répétée des mots sélectionnés, dès qu'il y en a plusieurs ; il n'y a rien à activer.
 
+**Palette** :
+Liste des vidéos qui s'ouvre par-dessus l'écran (⌘O, clic sur le titre), groupée par ce qu'elles attendent ; l'accueil quand aucune vidéo n'est ouverte.
+_Avoid_ : bibliothèque, liste des vidéos
+
+**Revue** :
+Vue d'un export (le `_final.mp4`) d'où l'on valide ou l'on retouche.
+
+**À valider** :
+Vidéo dont l'export est plus récent que la dernière retouche du montage.
+
 **Barre de commandes** :
 La barre unique en bas de l'écran : lecture, texte, son, Claude.
 _Avoid_ : toolbar, barre d'outils

@@ -1,4 +1,5 @@
 import { existsSync, statSync } from "node:fs";
+import { outputSize } from "../core/style";
 import { autoEdit } from "./autoedit";
 import { modelPath, vadModelPath } from "./config";
 import { prepare } from "./prepare";
@@ -98,12 +99,29 @@ export interface ProjectStatus {
   task: Task | null;
   /** Dernier export. */
   final: { file: string; date: string } | null;
+  /** Accroche du projet (titre affiché), vide s'il n'en a pas encore. */
+  hook: string;
+  /** Sortie en paysage (16:9) plutôt qu'en portrait. */
+  wide: boolean;
+  /** Dernière modification du montage (projet.json) : un export plus ancien ne correspond plus. */
+  edited: string | null;
 }
 
 export function status(): ProjectStatus[] {
   return listVideos().map((v) => {
     const task = readTask(v.source);
     const out = outputFile(v.source);
+    const file = projectFile(v.source);
+    let hook = "";
+    let wide = false;
+    try {
+      const p = loadProject(v.source);
+      hook = p.hook.trim();
+      const size = outputSize(p);
+      wide = size.width > size.height;
+    } catch {
+      // Pas encore de projet (préparation) ou fichier en cours d'écriture : titre = nom du fichier.
+    }
     return {
       name: v.name,
       source: v.source,
@@ -111,6 +129,9 @@ export function status(): ProjectStatus[] {
       done: v.done,
       task,
       final: existsSync(out) ? { file: out, date: statSync(out).mtime.toISOString() } : null,
+      hook,
+      wide,
+      edited: existsSync(file) ? statSync(file).mtime.toISOString() : null,
     };
   });
 }
