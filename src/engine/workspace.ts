@@ -60,6 +60,27 @@ export const workDir = (source: string) => join(cacheDir(source), "travail");
 export const audioFile = (source: string) => join(cacheDir(source), "audio.wav");
 export const projectFile = (source: string) => join(projectDir(source), "projet.json");
 export const outputFile = (source: string) => join(projectRoot(source), `${basename(source, extname(source))}${FINAL}.mp4`);
+/** Exports d'avant le dernier, gardés jusqu'à la validation (un fichier par export, nommé d'après sa date). */
+export const versionsDir = (source: string) => join(projectDir(source), "versions");
+
+/** Range l'export actuel parmi les versions, avant qu'un nouvel export le remplace. */
+export function archiveOutput(source: string): void {
+  const out = outputFile(source);
+  if (!existsSync(out)) return;
+  mkdirSync(versionsDir(source), { recursive: true });
+  const stamp = statSync(out).mtime.toISOString().replace(/[:.]/g, "-");
+  renameSync(out, join(versionsDir(source), `${stamp}.mp4`));
+}
+
+/** Versions gardées, de la plus récente à la plus ancienne. */
+export function outputVersions(source: string): { file: string; date: string }[] {
+  const dir = versionsDir(source);
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir)
+    .filter((f) => f.endsWith(".mp4"))
+    .map((f) => ({ file: join(dir, f), date: statSync(join(dir, f)).mtime.toISOString() }))
+    .sort((a, b) => b.date.localeCompare(a.date));
+}
 
 export interface VideoEntry {
   id: string;
@@ -125,9 +146,17 @@ function moveProject(source: string, to: string): string {
   return join(root, basename(source));
 }
 
-/** Valide un projet exporté : son dossier part dans _final/. */
-export function validateProject(source: string): string {
+/**
+ * Valide un projet exporté : son dossier part dans _final/. `version` : une version plus ancienne, qui
+ * reprend la place du dernier export. Les autres versions ne servent plus : supprimées (place disque).
+ */
+export function validateProject(source: string, version?: string): string {
+  if (version && version !== outputFile(source)) {
+    if (!existsSync(version) || !version.startsWith(versionsDir(source))) throw new Error("Version introuvable");
+    renameSync(version, outputFile(source));
+  }
   if (!existsSync(outputFile(source))) throw new Error("Pas encore exporté : rien à valider");
+  rmSync(versionsDir(source), { recursive: true, force: true });
   return moveProject(source, doneDir());
 }
 

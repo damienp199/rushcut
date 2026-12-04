@@ -23,6 +23,8 @@ interface Props {
   initial: Project;
   /** Titre de la vidéo (ouvre la palette) et activité, à gauche de l'en-tête. */
   nav: ReactNode;
+  /** Revoir le dernier export (même s'il ne correspond plus au montage), pour le valider malgré tout. */
+  onReview(): void;
   /** État du projet sur disque : export en cours, dernier export. */
   status: ProjectStatus;
 }
@@ -31,7 +33,7 @@ interface Props {
  * L'écran de montage. Exporter en haut à droite ; à gauche, l'aperçu ; au centre l'accroche et le texte, puis la forme d'onde (frontières des mots) ; tout en bas, la barre de commandes unique (lecture,
  * texte, son, Claude).
  */
-export function Editor({ initial, nav, status }: Props) {
+export function Editor({ initial, nav, status, onReview }: Props) {
   const [project, setProject] = useState(initial);
   const [time, setTime] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
@@ -281,7 +283,7 @@ export function Editor({ initial, nav, status }: Props) {
   keysRef.current = { toggleEmphasis, toggleBreak, merge };
 
 
-  // Aperçu au plus grand dans sa colonne, sans déborder en hauteur (la forme d'onde est pleine largeur dessous).
+  // Aperçu au plus grand dans la zone au-dessus de la forme d'onde (pleine largeur).
   const out = outputSize(project);
   const wide = out.width > out.height;
   const frame = useRef<HTMLDivElement>(null);
@@ -293,7 +295,14 @@ export function Editor({ initial, nav, status }: Props) {
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const videoWidth = Math.max(0, Math.min(box.w, (box.h * out.width) / out.height));
+  // La vidéo prend toute la hauteur disponible ; sa colonne s'élargit d'autant, sans dépasser une part de la
+  // fenêtre (plus grande en paysage) ni laisser au texte moins de TEXT_MIN.
+  const PAD = 32;
+  const TEXT_MIN = 420;
+  const videoWidth = Math.max(
+    160,
+    Math.min(((box.h - PAD) * out.width) / out.height, box.w * (wide ? 0.55 : 0.4) - PAD, box.w - TEXT_MIN - PAD),
+  );
 
   const total = outputDuration(segs);
   const removed = project.duration - total;
@@ -314,6 +323,14 @@ export function Editor({ initial, nav, status }: Props) {
               <path d="m15 14 5-5-5-5" /><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13" />
             </svg>
           </button>
+          {status.final && !status.task && (
+            <button className="btn btn-icon ml-1" aria-label="Revoir le dernier export" title="Revoir le dernier export" onClick={onReview}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <rect x="2" y="4" width="20" height="16" rx="3" />
+                <path d="m10 9 5 3-5 3z" />
+              </svg>
+            </button>
+          )}
           <span className="ml-2">
             <ExportButton status={status} onExport={() => api.exportVideo(project)} />
           </span>
@@ -321,10 +338,10 @@ export function Editor({ initial, nav, status }: Props) {
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col">
-        <div className="flex min-h-0 flex-1">
+        <div ref={frame} className="flex min-h-0 flex-1">
           {/* Aperçu : toujours à gauche ; la colonne s'élargit pour une vidéo en paysage. */}
-          <section aria-label="Vidéo" className="flex shrink-0 flex-col gap-3 border-r border-line bg-sunken p-4" style={{ width: wide ? 500 : 280 }}>
-            <div ref={frame} className="flex min-h-0 flex-1 items-start justify-center">
+          <section aria-label="Vidéo" className="flex shrink-0 flex-col gap-3 border-r border-line bg-sunken p-4" style={{ width: videoWidth + PAD }}>
+            <div className="flex min-h-0 flex-1 items-start justify-center">
               {src && (
                 <div style={{ width: videoWidth }}>
                   <Preview ref={preview} project={project} segs={playSegs} src={src} montage={montageUrl} onTime={setTime} rate={rate} original={showDeleted} onPlaying={setPlaying} />

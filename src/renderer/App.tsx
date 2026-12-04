@@ -40,6 +40,8 @@ export function App() {
     const inReview = !edit && (s === "a-valider" || s === "terminee");
     const loaded = p.ready && !inReview ? await api.load(p.source) : null;
     if (latest.current !== p.source) return;
+    // Retoucher : le montage est rouvert, donc l'export ne lui correspond plus ; la vidéo repasse à monter.
+    if (edit && loaded) await api.save(loaded);
     setSelected(p.source);
     setReview(inReview);
     setProject(loaded);
@@ -74,8 +76,8 @@ export function App() {
   }, [settings]);
 
   // Valider range le dossier ailleurs : on retrouve la vidéo à son nouveau chemin. Validée, elle se ferme.
-  const validate = async (p: ProjectStatus, done: boolean) => {
-    const moved = await api.validate(p.source, done);
+  const validate = async (p: ProjectStatus, done: boolean, version?: string) => {
+    const moved = await api.validate(p.source, done, version);
     if (done) {
       latest.current = null;
       setSelected(null);
@@ -116,10 +118,10 @@ export function App() {
       ) : review && current.final ? (
         <>
           {header()}
-          <Review status={current} onValidate={(done) => validate(current, done)} onRetouch={() => open(current, true)} />
+          <Review status={current} onValidate={(done, version) => validate(current, done, version)} onRetouch={() => open(current, true)} />
         </>
       ) : project ? (
-        <Editor key={project.source} initial={project} nav={nav} status={current} />
+        <Editor key={project.source} initial={project} nav={nav} status={current} onReview={() => setReview(true)} />
       ) : current.task?.erreur ? (
         <>
           {header()}

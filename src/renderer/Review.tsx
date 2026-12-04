@@ -4,13 +4,21 @@ import { PlayButton, RateButton } from "./CommandBar";
 
 const api = window.rushcut;
 const fmt = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
+/** Heure d'un export : « 16:40 » aujourd'hui, « hier 18:02 », sinon « 2 déc. 18:02 ». */
+function when(iso: string): string {
+  const d = new Date(iso);
+  const hm = d.toLocaleTimeString("fr-CH", { hour: "2-digit", minute: "2-digit" });
+  const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const days = Math.round((day(new Date()) - day(d)) / 86400e3);
+  return days === 0 ? hm : days === 1 ? `hier ${hm}` : `${d.toLocaleDateString("fr-CH", { day: "numeric", month: "short" })} ${hm}`;
+}
 
 /**
  * Revue d'un export : le _final.mp4 lui-même, avec les commandes du montage (▶ / Espace, ×2 / L, ← → : 5 s),
- * puis la décision. Valider le range dans Terminées ; Retoucher rouvre le montage. Une vidéo déjà terminée se
- * remet en cours d'ici.
+ * puis la décision. Les exports d'avant restent consultables par leur heure ; Valider garde la version affichée
+ * et supprime les autres. Retoucher rouvre le montage. Une vidéo déjà terminée se remet en cours d'ici.
  */
-export function Review({ status, onValidate, onRetouch }: { status: ProjectStatus; onValidate(done: boolean): void; onRetouch(): void }) {
+export function Review({ status, onValidate, onRetouch }: { status: ProjectStatus; onValidate(done: boolean, version?: string): void; onRetouch(): void }) {
   const [url, setUrl] = useState<string | null>(null);
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
@@ -18,12 +26,20 @@ export function Review({ status, onValidate, onRetouch }: { status: ProjectStatu
   const [rate, setRate] = useState(1);
   const video = useRef<HTMLVideoElement>(null);
   const track = useRef<HTMLDivElement>(null);
-  const file = status.final?.file;
+  // Versions : le dernier export, puis ceux d'avant ; on regarde celle qu'on choisit, et c'est elle qu'on valide.
+  const versions = status.final ? [{ file: status.final.file, date: status.final.date }, ...status.final.versions] : [];
+  const [chosen, setChosen] = useState<string | null>(null);
+  const [menu, setMenu] = useState(false);
+  useEffect(() => setChosen(null), [status.final?.date]);
+  const file = chosen ?? status.final?.file;
+  const shown = versions.find((v) => v.file === file);
+  const older = !!chosen && chosen !== status.final?.file;
 
   useEffect(() => {
     setUrl(null);
     if (file) api.mediaUrl(file).then(setUrl);
   }, [file, status.final?.date]);
+  useEffect(() => setTime(0), [file]);
   useEffect(() => {
     if (video.current) video.current.playbackRate = rate;
   }, [rate, url]);
@@ -61,7 +77,7 @@ export function Review({ status, onValidate, onRetouch }: { status: ProjectStatu
         {url && (
           // La date en clé : un nouvel export recharge la vidéo. Rien sur l'image : un clic lit ou met en pause.
           <video
-            key={status.final?.date}
+            key={`${file}${status.final?.date}`}
             ref={video}
             src={url}
             autoPlay
@@ -100,6 +116,32 @@ export function Review({ status, onValidate, onRetouch }: { status: ProjectStatu
         <span>{fmt(time)}</span>
         <span className="text-faint">/ {fmt(duration)}</span>
         <RateButton rate={rate} onRate={setRate} />
+        {versions.length > 1 && !status.done && shown && (
+          <span className="relative ml-3">
+            <button className="btn h-7 gap-1.5 py-0" aria-haspopup="menu" aria-expanded={menu} title="Versions" onClick={() => setMenu((v) => !v)}>
+              {older ? when(shown.date) : `Dernier · ${when(shown.date)}`}
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="text-faint" aria-hidden="true">
+                <path d="m6 15 6-6 6 6" />
+              </svg>
+            </button>
+            {menu && (
+              <span role="menu" className="absolute bottom-9 left-0 z-30 flex min-w-[170px] flex-col rounded-lg border border-line bg-raised p-1 shadow-[var(--popover-shadow)]">
+                {versions.map((v, k) => (
+                  <button
+                    key={v.file}
+                    role="menuitemradio"
+                    aria-checked={v.file === file}
+                    className={`flex items-center justify-between gap-3 rounded-md px-2.5 py-1.5 text-left hover:bg-hover ${v.file === file ? "text-ink" : "text-muted"}`}
+                    onClick={() => (setChosen(k === 0 ? null : v.file), setMenu(false))}
+                  >
+                    <span>{when(v.date)}</span>
+                    {k === 0 && <span className="text-xs text-faint">dernier</span>}
+                  </button>
+                ))}
+              </span>
+            )}
+          </span>
+        )}
         <span className="ml-auto flex items-center gap-2">
           {file && (
             <button className="btn btn-icon" aria-label="Afficher dans le Finder" title="Afficher dans le Finder" onClick={() => api.reveal(file)}>
@@ -117,8 +159,8 @@ export function Review({ status, onValidate, onRetouch }: { status: ProjectStatu
               <button className="btn" onClick={onRetouch}>
                 Retoucher
               </button>
-              <button className="btn btn-success" onClick={() => onValidate(true)}>
-                Valider
+              <button className="btn btn-success" onClick={() => onValidate(true, older ? (chosen ?? undefined) : undefined)}>
+                {older ? "Valider cette version" : "Valider"}
               </button>
             </>
           )}

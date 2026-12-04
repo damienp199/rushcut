@@ -6,7 +6,7 @@ import { segments } from "../core/timeline";
 import { buildFinalMontage } from "./montage";
 import { startMediaServer } from "./media-server";
 import { run } from "./run";
-import { outputFile, workDir } from "./workspace";
+import { archiveOutput, outputFile, workDir } from "./workspace";
 
 export interface RenderResult {
   output: string;
@@ -53,7 +53,8 @@ export async function render(p: Project, repoRoot: string, onProgress?: (ratio: 
       "-movflags", "+faststart",
       join(dir, "final.mp4"),
     ]);
-    // Le précédent _final reste intact jusqu'au bout (export annulé ou échoué).
+    // Le précédent _final reste intact jusqu'au bout (export annulé ou échoué), puis rejoint les versions.
+    archiveOutput(p.source);
     renameSync(join(dir, "final.mp4"), out);
   } finally {
     server.close();

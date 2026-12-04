@@ -129,8 +129,8 @@ ipcMain.handle("export", (_e, project: Project) => {
   launch("export", project.source);
 });
 ipcMain.handle("retry-export", (_e, source: string) => launch("export", source));
-ipcMain.handle("validate", (_e, source: string, done: boolean) => {
-  const moved = validate(source, done);
+ipcMain.handle("validate", (_e, source: string, done: boolean, version?: string) => {
+  const moved = validate(source, done, version);
   sendStatus();
   return moved;
 });

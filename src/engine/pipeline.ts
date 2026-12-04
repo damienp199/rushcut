@@ -5,7 +5,7 @@ import { modelPath, vadModelPath } from "./config";
 import { prepare } from "./prepare";
 import { render, type RenderResult } from "./render";
 import { importLock, readTask, running, runTask, type Task } from "./tasks";
-import { importInbox, inboxVideos, listVideos, loadProject, outputFile, projectDir, projectFile, reopenProject, validateProject } from "./workspace";
+import { importInbox, inboxVideos, listVideos, loadProject, outputFile, outputVersions, projectDir, projectFile, reopenProject, validateProject } from "./workspace";
 
 /**
  * Les actions du pipeline, telles que l'app et la ligne de commande les lancent (ADR 0018) : chacune tourne
@@ -97,8 +97,8 @@ export interface ProjectStatus {
   /** Validé : dossier rangé dans _final/, section Terminées. */
   done: boolean;
   task: Task | null;
-  /** Dernier export. */
-  final: { file: string; date: string } | null;
+  /** Dernier export, et les exports d'avant (du plus récent au plus ancien), gardés jusqu'à la validation. */
+  final: { file: string; date: string; versions: { file: string; date: string }[] } | null;
   /** Accroche du projet (titre affiché), vide s'il n'en a pas encore. */
   hook: string;
   /** Sortie en paysage (16:9) plutôt qu'en portrait. */
@@ -128,7 +128,7 @@ export function status(): ProjectStatus[] {
       ready: existsSync(projectFile(v.source)) && task?.tache !== "preparation",
       done: v.done,
       task,
-      final: existsSync(out) ? { file: out, date: statSync(out).mtime.toISOString() } : null,
+      final: existsSync(out) ? { file: out, date: statSync(out).mtime.toISOString(), versions: outputVersions(v.source) } : null,
       hook,
       wide,
       edited: existsSync(file) ? statSync(file).mtime.toISOString() : null,
@@ -136,8 +136,11 @@ export function status(): ProjectStatus[] {
   });
 }
 
-/** Valide un projet exporté (dossier rangé dans _final/), ou le remet en cours ; jamais pendant une tâche. */
-export function validate(source: string, done = true): string {
+/**
+ * Valide un projet exporté (dossier rangé dans _final/), ou le remet en cours ; jamais pendant une tâche.
+ * `version` : c'est cet export plus ancien qu'on garde.
+ */
+export function validate(source: string, done = true, version?: string): string {
   if (running(readTask(source))) throw new Error("Une tâche tourne sur ce projet");
-  return done ? validateProject(source) : reopenProject(source);
+  return done ? validateProject(source, version) : reopenProject(source);
 }

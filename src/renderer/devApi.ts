@@ -24,7 +24,7 @@ if (!("rushcut" in window)) {
         const progression = p.task.progression + 0.02;
         if (progression < 1) return { ...p, task: { ...p.task, progression } };
         clearInterval(timer);
-        return p.task.tache === "export" ? { ...p, task: null, final: { file: "/dev/final.mp4", date: new Date().toISOString() } } : { ...p, task: null, ready: true };
+        return p.task.tache === "export" ? { ...p, task: null, final: { file: "/dev/final.mp4", date: new Date().toISOString(), versions: [] } } : { ...p, task: null, ready: true };
       });
       emit();
     }, 300);
@@ -33,9 +33,9 @@ if (!("rushcut" in window)) {
     projects = [
       { name: "nouvelle-video", source: "/dev/nouvelle.mp4", ready: false, done: false, task: task("preparation", 0.1), final: null, hook: "", wide: false, edited: null },
       { name: "20261130-DgW9pcxiF9t", source: p.source, ready: true, done: false, task: null, final: null, hook: p.hook.trim(), wide: false, edited: null },
-      { name: "IMG_1443", source: "/dev/IMG_1443.mp4", ready: true, done: false, task: null, final: { file: "/dev/final.mp4", date: new Date().toISOString() }, hook: "Le flow, c'est une échelle", wide: false, edited: null },
+      { name: "IMG_1443", source: "/dev/IMG_1443.mp4", ready: true, done: false, task: null, final: { file: "/dev/final.mp4", date: new Date().toISOString(), versions: [{ file: "/dev/v2.mp4", date: new Date(Date.now() - 3600e3).toISOString() }, { file: "/dev/v1.mp4", date: new Date(Date.now() - 86400e3).toISOString() }] }, hook: "Le flow, c'est une échelle", wide: false, edited: null },
       { name: "IMG_1421", source: "/dev/IMG_1421.mp4", ready: false, done: false, task: { ...task("preparation", 0.3), erreur: "whisper introuvable" }, final: null, hook: "", wide: false, edited: null },
-      { name: "IMG_1300", source: "/dev/IMG_1300.mp4", ready: true, done: true, task: null, final: { file: "/dev/final.mp4", date: new Date().toISOString() }, hook: "Une vidéo terminée", wide: false, edited: null },
+      { name: "IMG_1300", source: "/dev/IMG_1300.mp4", ready: true, done: true, task: null, final: { file: "/dev/final.mp4", date: new Date().toISOString(), versions: [] }, hook: "Une vidéo terminée", wide: false, edited: null },
     ];
     tick("/dev/nouvelle.mp4");
   });
