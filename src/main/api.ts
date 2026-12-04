@@ -32,6 +32,8 @@ export interface RushcutApi {
   cancel(source: string): Promise<void>;
   /** Assemble (ou réutilise) le montage continu ; renvoie sa clé et son URL pour l'aperçu. */
   montage(project: Project): Promise<{ key: string; url: string }>;
+  /** La vidéo brute entière au volume du montage (engine/montage.ts, buildOriginal) ; renvoie son URL. */
+  original(project: Project): Promise<string>;
   reveal(path: string): Promise<void>;
   openWorkspace(): Promise<void>;
   /** Chat : Claude voit les briques et la sélection, et renvoie des opérations à appliquer. */

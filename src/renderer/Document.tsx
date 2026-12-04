@@ -2,14 +2,11 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import type { Cut } from "../core/cutlist";
 import type { Project } from "../core/project";
 
-export type CutFilter = "all" | "claude" | "pause";
-
 interface Props {
   project: Project;
   cuts: Cut[];
   time: number;
   selected: string | null;
-  filter: CutFilter;
   showDeleted: boolean;
   onSelectCut(key: string): void;
   /** Mots sélectionnés (inclus). */
@@ -43,7 +40,7 @@ export const secs = (v: number) => `${v.toFixed(v < 10 ? 2 : 1).replace(".", ","
  * Mots : glisser = sélectionner et boucler (la bande du bas et la colonne de droite l'éditent) ; clic = aller au
  * mot ; Maj+clic = étendre la sélection.
  */
-export function Document({ project, cuts, time, selected, filter, showDeleted, onSelectCut, sel, onSel, seek, onDragSel, onEdit, onRemoveBreak, editing, onCorrect }: Props) {
+export function Document({ project, cuts, time, selected, showDeleted, onSelectCut, sel, onSel, seek, onDragSel, onEdit, onRemoveBreak, editing, onCorrect }: Props) {
   // Sélection au glissé : ancre au mousedown, extension au survol tant que le bouton est enfoncé.
   const drag = useRef<{ anchor: number; last: number } | null>(null);
   const onDragSelRef = useRef(onDragSel);
@@ -60,28 +57,25 @@ export function Document({ project, cuts, time, selected, filter, showDeleted, o
   const activeRef = useRef<HTMLSpanElement>(null);
   const box = useRef<HTMLDivElement>(null);
 
-  // Tout passage retiré a son marqueur ; un blanc gardé n'apparaît que dans « Blancs ».
-  const visible = (c: Cut) =>
-    (filter === "all" && c.active) || (filter === "claude" && c.by === "claude") || (filter === "pause" && c.kind === "pause");
+  // Tout passage retiré a son marqueur ; un blanc gardé disparaît.
+  const visible = (c: Cut) => c.active;
 
   // Suite d'éléments dans l'ordre : mots, coupes de mots, blancs. Texte coupé affiché : chaque mot coupé
-  // reste un mot (barré), qu'on peut sélectionner et remettre en partie, suivi d'une petite étiquette ;
+  // reste un mot (barré), qu'on peut sélectionner et remettre en partie, sans marqueur ;
   // masqué : un marqueur compact à la place des mots.
   const items = useMemo(() => {
     const wordCut = new Map(cuts.filter((c) => c.words).map((c) => [c.words![0], c]));
     // Un blanc s'affiche juste après le mot gardé qui le précède.
     const pauses = new Map(cuts.filter((c) => c.kind === "pause").map((c) => [c.left, c]));
-    const out: ({ type: "word"; i: number; cut?: Cut } | { type: "cut"; cut: Cut; tag?: boolean })[] = [];
+    const out: ({ type: "word"; i: number; cut?: Cut } | { type: "cut"; cut: Cut })[] = [];
     // Blanc avant le premier mot gardé.
     const lead = pauses.get(-1);
     if (lead) out.push({ type: "cut", cut: lead });
     for (let i = 0; i < project.words.length; i++) {
       const c = wordCut.get(i);
       if (c) {
-        if (showDeleted) {
-          for (let k = c.words![0]; k <= c.words![1]; k++) out.push({ type: "word", i: k, cut: c });
-          out.push({ type: "cut", cut: c, tag: true });
-        } else out.push({ type: "cut", cut: c });
+        if (showDeleted) for (let k = c.words![0]; k <= c.words![1]; k++) out.push({ type: "word", i: k, cut: c });
+        else out.push({ type: "cut", cut: c });
         i = c.words![1];
         continue;
       }
@@ -92,7 +86,8 @@ export function Document({ project, cuts, time, selected, filter, showDeleted, o
     return out;
   }, [project.words, cuts, showDeleted]);
 
-  const activeWord = project.words.findIndex((w) => !w.cut && time >= w.start && time < w.end);
+  // Mot en cours de lecture ; en mode original, les mots retirés sont lus aussi.
+  const activeWord = project.words.findIndex((w) => (showDeleted || !w.cut) && time >= w.start && time < w.end);
   useEffect(() => {
     const el = activeRef.current;
     const b = box.current;
@@ -110,7 +105,6 @@ export function Document({ project, cuts, time, selected, filter, showDeleted, o
           if (it.type === "cut") {
             const c = it.cut;
             if (!visible(c)) return null;
-            if (it.tag && !c.active) return null;
             const dur = c.end - c.start;
             return (
               <button
@@ -123,11 +117,9 @@ export function Document({ project, cuts, time, selected, filter, showDeleted, o
                 title={c.reason || undefined}
                 onClick={() => onSelectCut(c.key)}
               >
-                {!it.tag && (
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <circle cx="6" cy="6" r="3" /><circle cx="6" cy="18" r="3" /><path d="M20 4 8.12 15.88" /><path d="M14.47 14.48 20 20" /><path d="M8.12 8.12 12 12" />
-                  </svg>
-                )}
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <circle cx="6" cy="6" r="3" /><circle cx="6" cy="18" r="3" /><path d="M20 4 8.12 15.88" /><path d="M14.47 14.48 20 20" /><path d="M8.12 8.12 12 12" />
+                </svg>
                 <span>
                   {c.kind === "pause" ? "" : `${kindLabel(c.kind)} · `}
                   {c.active ? secs(Math.max(0, dur)) : "gardé"}
@@ -168,6 +160,7 @@ export function Document({ project, cuts, time, selected, filter, showDeleted, o
                 }}
                 onDoubleClick={() => (onSel([i, i]), onEdit())}
                 data-word={i}
+                title={it.cut?.reason || undefined}
                 className={`cursor-text rounded-[2px] ${cutCls} ${w.emphasis && !w.cut ? "font-bold text-success" : ""} ${w.recovered ? "italic text-recovered underline decoration-dotted" : ""} ${
                   inSel ? "" : i === activeWord ? "bg-highlight" : "hover:bg-hover"
                 }`}
@@ -206,14 +199,14 @@ export function Document({ project, cuts, time, selected, filter, showDeleted, o
  */
 function groupSelection(
   nodes: React.ReactNode[],
-  items: ({ type: "word"; i: number } | { type: "cut"; cut: Cut; tag?: boolean })[],
+  items: ({ type: "word"; i: number } | { type: "cut"; cut: Cut })[],
   sel: [number, number] | null,
   edit: React.ReactNode,
 ) {
   if (!sel) return nodes;
   // Un marqueur qui remplace des mots retirés couvre ces mots : la sélection reste visible après « Retirer ».
   const covers = (it: (typeof items)[number], i: number) =>
-    it.type === "word" ? it.i === i : !it.tag && !!it.cut.words && i >= it.cut.words[0] && i <= it.cut.words[1];
+    it.type === "word" ? it.i === i : !!it.cut.words && i >= it.cut.words[0] && i <= it.cut.words[1];
   const out: React.ReactNode[] = [];
   let box: React.ReactNode[] = [];
   let inside = false;

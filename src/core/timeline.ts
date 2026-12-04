@@ -85,6 +85,11 @@ export function segments(p: Project): Segment[] {
   return list;
 }
 
+/** La source entière en un seul segment, sans zoom : l'aperçu « original », passages retirés compris. */
+export function originalSegments(p: Project): Segment[] {
+  return [{ start: 0, end: p.duration, outStart: 0, index: 0, zoomed: false, runStart: 0, runEnd: p.duration }];
+}
+
 export function outputDuration(segs: Segment[]): number {
   const last = segs[segs.length - 1];
   return last ? last.outStart + (last.end - last.start) : 0;
@@ -229,7 +234,7 @@ export function timedCaptions(p: Project, segs: Segment[]): TimedCaption[] {
 }
 
 /** Version de l'assemblage du montage : l'incrémenter fait réassembler les montages en cache. */
-export const MONTAGE_VERSION = 5;
+export const MONTAGE_VERSION = 6;
 
 /**
  * Empreinte du montage (fichier lu + bornes des segments) : change dès qu'une coupe change.

@@ -3,7 +3,7 @@ import { spawn } from "node:child_process";
 import { existsSync, readFileSync, watch, type FSWatcher } from "node:fs";
 import { join } from "node:path";
 import { parseProject, type Project } from "../core/project";
-import { buildMontage } from "../engine/montage";
+import { buildMontage, buildOriginal } from "../engine/montage";
 import { waveform } from "../engine/waveform";
 import { status, validate, type ProjectStatus } from "../engine/pipeline";
 import { killChildren, withHomebrewPath } from "../engine/run";
@@ -135,6 +135,7 @@ ipcMain.handle("montage", async (_e, project: Project) => {
   const m = await buildMontage(parseProject(project));
   return { key: m.key, url: (await media).url(m.file) };
 });
+ipcMain.handle("original", async (_e, project: Project) => (await media).url((await buildOriginal(parseProject(project))).file));
 ipcMain.handle("reveal", (_e, path: string) => shell.showItemInFolder(path));
 ipcMain.handle("open-workspace", () => shell.openPath(workspaceDir()));
 ipcMain.handle("ask-claude", (_e, project: Project, message: string, sel: [number, number] | null, history: ChatTurn[]) => askClaude(project, message, sel, history));

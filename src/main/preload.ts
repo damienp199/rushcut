@@ -25,6 +25,7 @@ const api: RushcutApi = {
   validate: (source, done) => ipcRenderer.invoke("validate", source, done),
   cancel: (source) => ipcRenderer.invoke("cancel", source),
   montage: (project) => ipcRenderer.invoke("montage", project),
+  original: (project) => ipcRenderer.invoke("original", project),
   reveal: (path) => ipcRenderer.invoke("reveal", path),
   openWorkspace: () => ipcRenderer.invoke("open-workspace"),
   askClaude: (project, message, sel, history) => ipcRenderer.invoke("ask-claude", project, message, sel, history),

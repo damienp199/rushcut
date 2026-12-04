@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { keepPause, keptBounds } from "../core/bounds";
 import { cutList, type Cut } from "../core/cutlist";
-import { correctText } from "../core/editing";
+import { correctText, mergeWords } from "../core/editing";
 import type { Project } from "../core/project";
 import { FPS } from "../core/style";
-import { montageKey, outputDuration, segments, toOutput } from "../core/timeline";
+import { montageKey, originalSegments, outputDuration, segments, toOutput } from "../core/timeline";
 import type { ProjectStatus } from "../engine/pipeline";
 import type { View } from "../core/view";
 import { Cadrage } from "./Cadrage";
-import { Document, type CutFilter } from "./Document";
+import { Document } from "./Document";
 import { ClaudePanel } from "./ClaudePanel";
 import { MiniCarte } from "./MiniCarte";
 import { ExportBox, VideoSettings } from "./Panels";
@@ -37,7 +37,6 @@ export function Editor({ initial, title, listOpen, onToggleList, status }: Props
   const [time, setTime] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
   const [sel, setSel] = useState<[number, number] | null>(null);
-  const [filter, setFilter] = useState<CutFilter>("all");
   const [showDeleted, setShowDeleted] = useState(false);
   const [loop, setLoop] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -51,9 +50,11 @@ export function Editor({ initial, title, listOpen, onToggleList, status }: Props
   const selRef = useRef<[number, number] | null>(null);
   const wordCount = useRef(0);
   const removeRef = useRef<() => void>(() => {});
-  const keysRef = useRef({ toggleEmphasis: () => {}, toggleBreak: () => {} });
+  const keysRef = useRef({ toggleEmphasis: () => {}, toggleBreak: () => {}, merge: () => {} });
 
   const segs = useMemo(() => segments(project), [project]);
+  // Ce que joue l'aperçu : le montage, ou la source entière quand les passages retirés sont affichés.
+  const playSegs = useMemo(() => (showDeleted ? originalSegments(project) : segs), [showDeleted, project, segs]);
   const cuts = useMemo(() => cutList(project), [project]);
   // Coupe montrée dans l'inspecteur : celle cliquée, sinon celle qui contient la sélection de texte.
   selRef.current = sel;
@@ -85,9 +86,20 @@ export function Editor({ initial, title, listOpen, onToggleList, status }: Props
     };
   }, [key]);
   const montageUrl = montage?.key === key ? montage.url : undefined;
+  // Vidéo brute lue par l'aperçu (passages retirés affichés, ou montage pas encore prêt) : d'abord la source,
+  // puis sa version au volume du montage dès qu'elle est prête.
   const [src, setSrc] = useState<string | null>(null);
   useEffect(() => {
-    api.mediaUrl(media).then(setSrc);
+    let cancelled = false;
+    let ready = false;
+    api.mediaUrl(media).then((u) => !cancelled && !ready && setSrc(u));
+    api
+      .original(project)
+      .then((u) => !cancelled && ((ready = true), setSrc(u)))
+      .catch((e) => console.error(e));
+    return () => {
+      cancelled = true;
+    };
   }, [media]);
 
   /** Modification locale : historique (annuler / rétablir) + sauvegarde différée de projet.json. */
@@ -143,6 +155,10 @@ export function Editor({ initial, title, listOpen, onToggleList, status }: Props
       if (e.key.toLowerCase() === "b" && e.metaKey && selRef.current) {
         e.preventDefault();
         keysRef.current.toggleEmphasis();
+      }
+      if (e.key.toLowerCase() === "j" && e.metaKey && selRef.current) {
+        e.preventDefault();
+        keysRef.current.merge();
       }
       // Entrée sur un bouton l'active : ce n'est pas une fin de sous-titre.
       if (e.key === "Enter" && !e.metaKey && selRef.current && t.tagName !== "BUTTON") {
@@ -202,13 +218,13 @@ export function Editor({ initial, title, listOpen, onToggleList, status }: Props
     if (sel && !selAllCut) {
       const kept = [];
       for (let i = sel[0]; i <= sel[1]; i++) if (!project.words[i]!.cut) kept.push(i);
-      return { from: toOutput(segs, bounds[kept[0]!]!.start), to: toOutput(segs, bounds[kept[kept.length - 1]!]!.end) };
+      return { from: toOutput(playSegs, bounds[kept[0]!]!.start), to: toOutput(playSegs, bounds[kept[kept.length - 1]!]!.end) };
     }
     if (!target) return null;
     const from = target.left >= 0 ? bounds[target.left]!.start : target.start;
     const to = target.right < n ? bounds[target.right]!.end : target.end;
-    return { from: toOutput(segs, from), to: Math.max(toOutput(segs, from) + 0.2, toOutput(segs, to)) };
-  }, [project, segs, bounds, sel, selAllCut, bandTarget.cut?.key]);
+    return { from: toOutput(playSegs, from), to: Math.max(toOutput(playSegs, from) + 0.2, toOutput(playSegs, to)) };
+  }, [project, playSegs, bounds, sel, selAllCut, bandTarget.cut?.key]);
   const rangeKey = range ? `${range.from.toFixed(3)}-${range.to.toFixed(3)}` : "";
   useEffect(() => {
     if (!range) setLoop(false);
@@ -271,17 +287,17 @@ export function Editor({ initial, title, listOpen, onToggleList, status }: Props
       return p;
     });
   };
+  const merge = () => {
+    if (!sel) return;
+    update((p) => (mergeWords(p, sel[0], sel[1]), p));
+    setSel([sel[0], sel[0]]);
+  };
   removeRef.current = remove;
-  keysRef.current = { toggleEmphasis, toggleBreak };
+  keysRef.current = { toggleEmphasis, toggleBreak, merge };
 
 
   const total = outputDuration(segs);
   const removed = project.duration - total;
-  const counts = {
-    all: cuts.filter((c) => c.active).length,
-    claude: cuts.filter((c) => c.by === "claude").length,
-    pause: cuts.filter((c) => c.kind === "pause").length,
-  };
 
   return (
     <div className="flex h-full flex-col">
@@ -314,10 +330,10 @@ export function Editor({ initial, title, listOpen, onToggleList, status }: Props
       <div className="flex min-h-0 flex-1">
         {/* Aperçu */}
         <section aria-label="Vidéo" className="flex w-[280px] shrink-0 flex-col gap-3 overflow-y-auto border-r border-line bg-sunken p-4">
-          {src && <Preview ref={preview} project={project} segs={segs} src={src} montage={montageUrl} onTime={setTime} rate={rate} />}
+          {src && <Preview ref={preview} project={project} segs={playSegs} src={src} montage={montageUrl} onTime={setTime} rate={rate} original={showDeleted} />}
           <div className="flex items-center gap-2 tabular-nums">
-            <span>{fmt(toOutput(segs, time))}</span>
-            <span className="text-muted">/ {fmt(total)}</span>
+            <span>{fmt(toOutput(playSegs, time))}</span>
+            <span className="text-muted">/ {fmt(outputDuration(playSegs))}</span>
             {(!montageUrl || assembling) && <span className="ml-auto h-2 w-2 animate-pulse rounded-full bg-faint" title="Assemblage de l'aperçu…" />}
           </div>
           <VideoSettings project={project} update={update} />
@@ -338,9 +354,7 @@ export function Editor({ initial, title, listOpen, onToggleList, status }: Props
                 onToggleEmphasis={toggleEmphasis}
                 onToggleBreak={toggleBreak}
                 onEditing={setEditing}
-                filter={filter}
-                onFilter={setFilter}
-                counts={counts}
+                onMerge={merge}
                 showDeleted={showDeleted}
                 onShowDeleted={setShowDeleted}
               />
@@ -349,7 +363,6 @@ export function Editor({ initial, title, listOpen, onToggleList, status }: Props
                 cuts={cuts}
                 time={time}
                 selected={selected}
-                filter={filter}
                 showDeleted={showDeleted}
                 onSelectCut={selectCut}
                 sel={sel}

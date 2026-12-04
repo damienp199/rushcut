@@ -27,16 +27,19 @@ interface Props {
   onTime(t: number): void;
   /** Vitesse de lecture (1 ou 2). */
   rate: number;
+  /** La vidéo brute entière au lieu du montage ; `segs` doit alors être `originalSegments`. */
+  original: boolean;
 }
 
-/** Aperçu = la composition Remotion elle-même : identique au rendu final. */
-export const Preview = forwardRef<PreviewHandle, Props>(function Preview({ project, segs, src, montage, onTime, rate }, ref) {
+/** Aperçu = la composition Remotion elle-même : identique au rendu final (hors mode « original »). */
+export const Preview = forwardRef<PreviewHandle, Props>(function Preview({ project, segs, src, montage, onTime, rate, original }, ref) {
   const player = useRef<PlayerRef>(null);
   const segsRef = useRef(segs);
   segsRef.current = segs;
   const [frame, setFrame] = useState(0);
   const stopTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const loopRange = useRef<{ from: number; to: number } | null>(null);
+  const sourceTime = useRef(0);
 
   useImperativeHandle(ref, () => ({
     seek: (t) => player.current?.seekTo(Math.round(toOutput(segsRef.current, t) * FPS)),
@@ -75,7 +78,8 @@ export const Preview = forwardRef<PreviewHandle, Props>(function Preview({ proje
       // Boucle : arrivé au bout de l'intervalle, on revient au début.
       const l = loopRange.current;
       if (l && e.detail.frame >= Math.round(l.to * FPS)) p.seekTo(Math.max(0, Math.round(l.from * FPS)));
-      onTime(fromOutput(segsRef.current, e.detail.frame / FPS));
+      sourceTime.current = fromOutput(segsRef.current, e.detail.frame / FPS);
+      onTime(sourceTime.current);
     };
     p.addEventListener("frameupdate", onFrame);
     p.addEventListener("seeked", onFrame);
@@ -85,9 +89,17 @@ export const Preview = forwardRef<PreviewHandle, Props>(function Preview({ proje
     };
   }, [onTime]);
 
+  // Bascule montage ↔ original : on reste au même instant de la source.
+  const shownOriginal = useRef(original);
+  useEffect(() => {
+    if (shownOriginal.current === original) return;
+    shownOriginal.current = original;
+    player.current?.seekTo(Math.round(toOutput(segsRef.current, sourceTime.current) * FPS));
+  }, [original]);
+
   const { width, height } = outputSize(project);
-  const inputProps = useMemo(() => ({ project, src, montage }), [project, src, montage]);
-  const total = durationInFrames(project);
+  const inputProps = useMemo(() => ({ project, src, montage, original }), [project, src, montage, original]);
+  const total = durationInFrames(project, original);
 
   return (
     <div className="w-full overflow-hidden rounded-lg border border-line bg-video" style={{ aspectRatio: `${width} / ${height}` }}>

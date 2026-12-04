@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseProject } from "./project";
-import { captions, removedIntervals, segments, skipTarget, toOutput } from "./timeline";
+import { captions, fromOutput, originalSegments, removedIntervals, segments, skipTarget, toOutput } from "./timeline";
 
 const base = (over: Record<string, unknown> = {}) =>
   parseProject({
@@ -112,5 +112,15 @@ describe("timeline", () => {
     p.words[4]!.breakAfter = true;
     const caps = captions(p, segments(p));
     expect(caps.map((c) => c.words.map((w) => w.text).join(" "))).toEqual(["Bonjour", "à tous. euh Allons-y"]);
+  });
+});
+
+describe("originalSegments", () => {
+  it("couvre toute la source : temps de sortie = temps source", () => {
+    const p = base();
+    p.words[3]!.cut = true;
+    const segs = originalSegments(p);
+    expect(toOutput(segs, 4.2)).toBeCloseTo(4.2);
+    expect(fromOutput(segs, 7)).toBeCloseTo(7);
   });
 });

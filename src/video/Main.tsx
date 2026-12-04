@@ -12,7 +12,7 @@ import {
 } from "remotion";
 import type { Project } from "../core/project";
 import { captionStyle, FPS } from "../core/style";
-import { frameSegments, outputDuration, segments, timedCaptions, type Segment, type TimedCaption } from "../core/timeline";
+import { frameSegments, originalSegments, outputDuration, segments, timedCaptions, type Segment, type TimedCaption } from "../core/timeline";
 
 const { fontFamily } = loadFont("normal", { weights: ["900"], subsets: ["latin", "latin-ext"] });
 
@@ -25,16 +25,24 @@ export type MainProps = {
    * lecteurs à chaque coupe. Sinon, repli sur un lecteur par plan (aperçu en attendant l'assemblage).
    */
   montage?: string;
+  /** Aperçu seulement : la vidéo brute entière, passages retirés compris, sans sous-titres ni accroche. */
+  original?: boolean;
 };
 
-export function durationInFrames(p: Project): number {
-  return Math.max(1, Math.round(outputDuration(segments(p)) * FPS));
+export function durationInFrames(p: Project, original = false): number {
+  return Math.max(1, Math.round(outputDuration(original ? originalSegments(p) : segments(p)) * FPS));
 }
 
 /** La vidéo montée : segments conservés bout à bout, zooms, sous-titres animés, accroche. */
-export function Main({ project, src, montage }: MainProps) {
+export function Main({ project, src, montage, original }: MainProps) {
   const segs = useMemo(() => segments(project), [project]);
   const caps = useMemo(() => timedCaptions(project, segs), [project, segs]);
+  if (original)
+    return (
+      <AbsoluteFill style={{ backgroundColor: "black" }}>
+        <OffthreadVideo src={src} onAutoPlayError={keepSound} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+      </AbsoluteFill>
+    );
 
   return (
     <AbsoluteFill style={{ backgroundColor: "black" }}>
