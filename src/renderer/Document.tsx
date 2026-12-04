@@ -194,7 +194,7 @@ export function Document({ project, cuts, time, selected, showDeleted, onSelectC
 }
 
 /**
- * Regroupe les éléments rendus de la sélection dans UNE boîte (bordure et fond d'accent), comme les
+ * Regroupe les éléments rendus de la sélection dans UNE boîte (fond d'accent, crochets aux bouts), comme les
  * marqueurs de coupe : on voit d'un coup d'œil ce qui est sélectionné. La boîte suit les retours à la ligne.
  * Une poignée à chaque bout : la tirer étend ou réduit la sélection de ce côté.
  */

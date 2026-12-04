@@ -129,13 +129,13 @@ body {
 .field::placeholder { color: var(--text-faint); }
 
 /* Sélection de texte : une boîte d'accent autour des mots sélectionnés, qui suit les retours à la ligne. */
-/* Poignées de sélection : une barre d'accent à chaque bout, à tirer pour étendre. */
+/* Sélection : un fond d'accent, et un crochet à chaque bout, à tirer pour étendre. */
 .selhandle { position: relative; display: inline-block; width: 0; height: 1em; vertical-align: -0.12em; cursor: ew-resize; }
-.selhandle::before { content: ""; position: absolute; top: -5px; bottom: -5px; width: 4px; border-radius: 2px; background: var(--accent); }
-.selhandle[data-edge="start"]::before { left: -7px; }
-.selhandle[data-edge="end"]::before { right: -7px; }
+.selhandle::before { content: ""; position: absolute; top: -5px; bottom: -5px; width: 5px; border: 2px solid var(--accent); }
+.selhandle[data-edge="start"]::before { left: -6px; border-right: 0; border-radius: 4px 0 0 4px; }
+.selhandle[data-edge="end"]::before { right: -6px; border-left: 0; border-radius: 0 4px 4px 0; }
 .selhandle::after { content: ""; position: absolute; top: -8px; bottom: -8px; left: -12px; right: -12px; }
-.selbox { border: 1.5px solid var(--accent); background: var(--accent-soft); border-radius: 6px; padding: 2px 4px; margin: 0 -1px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.selbox { background: var(--accent-soft); border-radius: 4px; padding: 2px 3px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 
 /* Marqueurs de coupe dans le document */
 .chip { font: inherit; font-size: 12px; font-weight: 500; display: inline-flex; align-items: center; gap: 4px; padding: 0 6px; margin: 0 2px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg-sunken); color: var(--text-muted); cursor: pointer; vertical-align: 2px; line-height: 20px; max-width: 100%; }
