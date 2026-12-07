@@ -1,3 +1,5 @@
 allowBuilds:
   esbuild: true
   electron: true
+  # Son script ne télécharge que les binaires CUDA Linux ; ceux de macOS sont dans le paquet.
+  onnxruntime-node: false

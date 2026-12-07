@@ -13,7 +13,7 @@ import { audioFile, projectDir, saveProject, workDir } from "./workspace";
 export interface PrepareOptions {
   /** Chemin du modèle whisper.cpp (ggml). */
   model: string;
-  /** Racine du dépôt (scripts/align.py, models/). */
+  /** Racine du dépôt (models/). */
   repoRoot: string;
   /** Modèle Silero (détection de la parole). */
   vadModel: string;
@@ -41,7 +41,7 @@ export async function prepare(source: string, opts: PrepareOptions): Promise<Pro
   step("Alignement précis des mots");
   let aligned = false;
   try {
-    aligned = await alignWords(words, wav, work, opts.repoRoot);
+    aligned = await alignWords(words, wav, opts.repoRoot);
   } catch (err) {
     console.error("Alignement forcé indisponible, temps de Whisper conservés :", err);
   }

@@ -16,9 +16,9 @@
   },
   "dependencies": {
     "@remotion/cli": "^4.0.548",
-    "@remotion/google-fonts": "^4.0.548",
     "@remotion/layout-utils": "4.0.548",
     "@remotion/player": "^4.0.548",
+    "onnxruntime-node": "^1.31.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "remotion": "^4.0.548",

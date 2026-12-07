@@ -4,10 +4,10 @@ Montage vidéo automatique pour vidéos face caméra : tu déposes la vidéo bru
 
 ## Installation (une fois)
 
-Prérequis : Node 22+, pnpm, ffmpeg, whisper.cpp (`whisper-cli`), uv (alignement des mots), Claude Code (`claude`). Mac Apple Silicon recommandé.
+Prérequis : Node 22+, pnpm, ffmpeg, whisper.cpp (`whisper-cli`), Claude Code (`claude`). Mac Apple Silicon recommandé.
 
 ```bash
-brew install node pnpm ffmpeg whisper-cpp uv
+brew install node pnpm ffmpeg whisper-cpp
 ```
 
 ```bash

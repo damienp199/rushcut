@@ -101,7 +101,7 @@ if (command === "import") {
   const src = source();
   // Aligne précisément les mots d'un projet existant (sans perdre les décisions de montage).
   const p = loadProject(src);
-  const ok = await alignWords(p.words, audioFile(src), workDir(src), repoRoot);
+  const ok = await alignWords(p.words, audioFile(src), repoRoot);
   p.frontieres = VERSIONS.frontieres;
   saveProject(p);
   console.log(ok ? `${p.words.length} mots alignés` : "Alignement impossible, temps inchangés");
