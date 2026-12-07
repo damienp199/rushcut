@@ -120,6 +120,7 @@ export function Review({ status, onValidate, onRetouch }: { status: ProjectStatu
             generating={generating}
             onChange={(publication) => update((r) => ({ ...r, publication }))}
             onGenerate={() => api.publish(status.source)}
+            onCancel={() => api.cancel(status.source)}
           />
         )}
         <div className="flex min-h-0 min-w-0 flex-1 items-center justify-center bg-video p-6">

@@ -15,6 +15,15 @@ const RefreshIcon = () => (
   </svg>
 );
 
+/** Arrêter la génération en cours : le carré de l'app (comme pour Claude dans le montage). */
+const StopButton = ({ onClick }: { onClick(): void }) => (
+  <button className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-ink text-bg hover:opacity-90" aria-label="Arrêter" title="Arrêter" onClick={onClick}>
+    <svg width="9" height="9" viewBox="0 0 10 10" aria-hidden="true">
+      <rect width="10" height="10" rx="1.5" fill="currentColor" />
+    </svg>
+  </button>
+);
+
 /** Nuage de tags : une pastille par tag, cliquer la choisit ou l'écarte ; « + » en ajoute un, choisi d'office. */
 function TagCloud({ tags, onChange }: { tags: Tag[]; onChange(t: Tag[]): void }) {
   const [adding, setAdding] = useState<string | null>(null);
@@ -69,21 +78,27 @@ export function PublicationPanel({
   generating,
   onChange,
   onGenerate,
+  onCancel,
 }: {
   publication: Publication | null;
   generating: boolean;
   onChange(p: Publication): void;
   onGenerate(): void;
+  onCancel(): void;
 }) {
   const pub = publication;
   return (
     <aside className="flex w-[320px] shrink-0 flex-col gap-4 overflow-y-auto border-r border-line bg-bg p-4">
       <div className="flex items-center justify-between">
         <span className="text-xs font-semibold tracking-wide text-muted uppercase">Publication</span>
-        {pub && (
-          <button className="btn btn-icon h-6 w-6" aria-label="Regénérer" title="Nouvelles propositions de Claude" disabled={generating} onClick={onGenerate}>
-            {generating ? "…" : <RefreshIcon />}
-          </button>
+        {generating ? (
+          <StopButton onClick={onCancel} />
+        ) : (
+          pub && (
+            <button className="btn btn-icon h-6 w-6" aria-label="Regénérer" title="Nouvelles propositions de Claude" onClick={onGenerate}>
+              <RefreshIcon />
+            </button>
+          )
         )}
       </div>
       {!pub ? (
