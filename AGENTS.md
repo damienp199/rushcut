@@ -25,6 +25,7 @@ App Electron de montage d'une vidéo face caméra : Claude monte, l'utilisateur 
 
 ## Pièges
 
+- Le client installe et met à jour par `scripts/installer.sh` (ADR 0030) : tout nouvel outil, modèle ou étape de build y va.
 - pnpm 11 : une dépendance à script d'installation doit figurer dans `allowBuilds` (`pnpm-workspace.yaml`). Le shim pnpm d'`esbuild` ne s'exécute pas : passer par `scripts/build-main.mjs`.
 - Lancée depuis le Dock, l'app n'a pas le PATH du terminal : `engine/run.ts` ajoute Homebrew et `~/.local/bin`.
 - La vidéo est servie à Remotion par `engine/media-server.ts` (http local, limité au dossier de travail) ; la CSP de `renderer/index.html` doit garder `data:` en `media-src`.
