@@ -120,7 +120,7 @@ Mode d'écoute où l'aperçu joue la vidéo brute entière et le texte montre le
 _Avoid_ : brut (pour ce mode), aperçu complet
 
 **Boucle** :
-Lecture répétée des mots sélectionnés, dès qu'il y en a plusieurs ; il n'y a rien à activer.
+Lecture répétée des mots sélectionnés, dès qu'il y en a plusieurs ; le bouton Boucle (⌘L) la coupe pour cette sélection.
 
 **Palette** :
 Liste des vidéos qui s'ouvre par-dessus l'écran (⌘O, clic sur le titre), groupée par ce qu'elles attendent ; l'accueil quand aucune vidéo n'est ouverte.
