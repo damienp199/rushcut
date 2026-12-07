@@ -120,7 +120,7 @@ _Avoid_ : bibliothèque, liste des vidéos
 Vue d'un export (le `_final.mp4`) d'où l'on valide ou l'on retouche.
 
 **Note** :
-Remarque prise en revue à un instant de l'export (bouton Note ou N), retrouvée au montage avec le passage qu'elle vise ; Fait la coche.
+Remarque prise en revue à un instant de l'export (bouton Note ou N), retrouvée au montage avec le passage qu'elle vise ; ouverte, Claude la voit quand on lui écrit ; Fait la coche.
 _Avoid_ : commentaire, marqueur
 
 **Publication** :
