@@ -1,9 +1,14 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { Project } from "../core/project";
+import { noteTime, type Note } from "../core/revue";
+import { segments, toOutput } from "../core/timeline";
+import { videoState } from "../core/videostate";
 import type { ProjectStatus } from "../engine/pipeline";
 import { PlayButton, RateButton } from "./CommandBar";
+import { fmt, NoteIcon, ReviewNotes, type Draft } from "./ReviewNotes";
+import { useRevue } from "./useRevue";
 
 const api = window.rushcut;
-const fmt = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
 /** Heure d'un export : « 16:40 » aujourd'hui, « hier 18:02 », sinon « 2 déc. 18:02 ». */
 function when(iso: string): string {
   const d = new Date(iso);
@@ -17,6 +22,8 @@ function when(iso: string): string {
  * Revue d'un export : le _final.mp4 lui-même, avec les commandes du montage (▶ / Espace, ×2 / L, ← → : 5 s),
  * puis la décision. Les exports d'avant restent consultables par leur heure ; Valider garde la version affichée
  * et supprime les autres. Retoucher rouvre le montage. Une vidéo déjà terminée se remet en cours d'ici.
+ * Notes (bouton Note ou N) : prises sur le dernier export, stockées en temps de la vidéo brute par le montage qui
+ * l'a produit (ADR 0025), d'où le projet chargé ici en lecture seule.
  */
 export function Review({ status, onValidate, onRetouch }: { status: ProjectStatus; onValidate(done: boolean, version?: string): void; onRetouch(): void }) {
   const [url, setUrl] = useState<string | null>(null);
@@ -35,6 +42,33 @@ export function Review({ status, onValidate, onRetouch }: { status: ProjectStatu
   const shown = versions.find((v) => v.file === file);
   const older = !!chosen && chosen !== status.final?.file;
 
+  // --- Notes ---
+  const [project, setProject] = useState<Project | null>(null);
+  useEffect(() => {
+    api.load(status.source).then(setProject);
+  }, [status.source, status.edited]);
+  const segs = useMemo(() => (project ? segments(project) : []), [project]);
+  const [revue, update] = useRevue(status.source);
+  const notes = useMemo(() => [...(revue?.notes ?? [])].sort((a, b) => a.at - b.at), [revue]);
+  const outTime = (n: Note) => toOutput(segs, n.at);
+  // Le dernier export correspond au montage tant que la vidéo est à valider ; sur un autre, on ne note pas.
+  const canNote = !!project && !!revue && !older && videoState(status) === "a-valider";
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [active, setActive] = useState<string | null>(null);
+  const startNote = () => {
+    if (!canNote) return;
+    video.current?.pause();
+    setDraft({ t: video.current?.currentTime ?? 0, text: "" });
+  };
+  const saveNote = () => {
+    if (!draft || !project) return;
+    const note: Note = { id: crypto.randomUUID(), at: noteTime(project, draft.t), text: draft.text.trim(), done: false };
+    update((r) => ({ ...r, notes: [...r.notes, note] }));
+    setDraft(null);
+  };
+  const goto = (n: Note) => (seek(outTime(n)), setActive(n.id));
+  const left = notes.filter((n) => !n.done).length;
+
   useEffect(() => {
     setUrl(null);
     if (file) api.mediaUrl(file).then(setUrl);
@@ -52,12 +86,15 @@ export function Review({ status, onValidate, onRetouch }: { status: ProjectStatu
     const v = video.current;
     if (v) v.currentTime = Math.max(0, Math.min(v.duration || 0, t));
   };
+  const noteKey = useRef(startNote);
+  noteKey.current = startNote;
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       if (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || e.metaKey) return;
       if (e.key === " ") (e.preventDefault(), toggle());
       if (e.key.toLowerCase() === "l") setRate((r) => (r === 1 ? 2 : 1));
+      if (e.key.toLowerCase() === "n") (e.preventDefault(), noteKey.current());
       if (e.key === "ArrowLeft") (e.preventDefault(), seek((video.current?.currentTime ?? 0) - 5));
       if (e.key === "ArrowRight") (e.preventDefault(), seek((video.current?.currentTime ?? 0) + 5));
     };
@@ -73,23 +110,37 @@ export function Review({ status, onValidate, onRetouch }: { status: ProjectStatu
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex min-h-0 flex-1 items-center justify-center bg-video p-6">
-        {url && (
-          // La date en clé : un nouvel export recharge la vidéo. Rien sur l'image : un clic lit ou met en pause.
-          <video
-            key={`${file}${status.final?.date}`}
-            ref={video}
-            src={url}
-            className="max-h-full max-w-full cursor-pointer rounded-[10px]"
-            onClick={toggle}
-            onPlay={() => setPlaying(true)}
-            onPause={() => setPlaying(false)}
-            onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
-            onLoadedMetadata={(e) => ((e.currentTarget.playbackRate = rate), setDuration(e.currentTarget.duration))}
+      <div className="flex min-h-0 flex-1">
+        <div className="flex min-h-0 min-w-0 flex-1 items-center justify-center bg-video p-6">
+          {url && (
+            // La date en clé : un nouvel export recharge la vidéo. Rien sur l'image : un clic lit ou met en pause.
+            <video
+              key={`${file}${status.final?.date}`}
+              ref={video}
+              src={url}
+              className="max-h-full max-w-full cursor-pointer rounded-[10px]"
+              onClick={toggle}
+              onPlay={() => setPlaying(true)}
+              onPause={() => setPlaying(false)}
+              onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
+              onLoadedMetadata={(e) => ((e.currentTarget.playbackRate = rate), setDuration(e.currentTarget.duration))}
+            />
+          )}
+        </div>
+        {!status.done && (
+          <ReviewNotes
+            notes={notes}
+            time={outTime}
+            active={active}
+            draft={draft}
+            onDraft={setDraft}
+            onSave={saveNote}
+            onGoto={goto}
+            onRemove={(n) => update((r) => ({ ...r, notes: r.notes.filter((x) => x.id !== n.id) }))}
           />
         )}
       </div>
-      {/* Barre de position, pleine largeur, comme la forme d'onde du montage. */}
+      {/* Barre de position, pleine largeur, comme la forme d'onde du montage ; une marque par note. */}
       <div className="border-t border-line bg-sunken px-4 py-3">
         <div
           ref={track}
@@ -108,6 +159,18 @@ export function Review({ status, onValidate, onRetouch }: { status: ProjectStatu
             className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white opacity-0 shadow transition-opacity group-hover:opacity-100"
             style={{ left: `${progress * 100}%` }}
           />
+          {duration > 0 &&
+            notes.map((n) => (
+              <button
+                key={n.id}
+                className="absolute top-1/2 h-3.5 w-1.5 -translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-sm bg-accent"
+                style={{ left: `${Math.min(1, outTime(n) / duration) * 100}%` }}
+                aria-label={`Note ${fmt(outTime(n))}`}
+                title={n.text || undefined}
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={() => goto(n)}
+              />
+            ))}
         </div>
       </div>
       <footer className="flex h-[52px] shrink-0 items-center gap-1 border-t border-line bg-sunken px-3 tabular-nums">
@@ -115,6 +178,11 @@ export function Review({ status, onValidate, onRetouch }: { status: ProjectStatu
         <span>{fmt(time)}</span>
         <span className="text-faint">/ {fmt(duration)}</span>
         <RateButton rate={rate} onRate={setRate} />
+        {!status.done && (
+          <button className="btn ml-3 h-7 gap-1.5 py-0" title="Note à cet instant (N)" disabled={!canNote} onClick={startNote}>
+            <NoteIcon /> Note
+          </button>
+        )}
         {versions.length > 1 && !status.done && shown && (
           <span className="relative ml-3">
             <button className="btn h-7 gap-1.5 py-0" aria-haspopup="menu" aria-expanded={menu} title="Versions" onClick={() => setMenu((v) => !v)}>
@@ -156,7 +224,7 @@ export function Review({ status, onValidate, onRetouch }: { status: ProjectStatu
           ) : (
             <>
               <button className="btn" onClick={onRetouch}>
-                Retoucher
+                {left ? `Retoucher · ${left}` : "Retoucher"}
               </button>
               <button className="btn btn-success" onClick={() => onValidate(true, older ? (chosen ?? undefined) : undefined)}>
                 {older ? "Valider cette version" : "Valider"}
