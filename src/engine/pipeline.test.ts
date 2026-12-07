@@ -1,10 +1,10 @@
-import { mkdirSync, mkdtempSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, expect, it } from "vitest";
 import { videoState } from "../core/videostate";
 import { status, validate } from "./pipeline";
-import { loadRevue, saveRevue } from "./workspace";
+import { loadRevue, publicationFile, saveRevue } from "./workspace";
 
 let root: string;
 beforeEach(() => {
@@ -44,4 +44,15 @@ it("valider vide les notes", () => {
   saveRevue(source, { notes: [{ id: "a", at: 3, text: "", done: false }], publication: null });
   const done = validate(source);
   expect(loadRevue(done).notes).toEqual([]);
+});
+
+it("la publication s'écrit dans publication.md, qui part avec la vidéo à la validation", () => {
+  const source = exported();
+  const publication = { titles: ["Titre"], title: 0, description: "Desc", tags: [{ text: "tag", on: true }] };
+  saveRevue(source, { notes: [], publication });
+  expect(readFileSync(publicationFile(source), "utf8")).toBe("# Titre\n\nDesc\n\n#tag\n");
+  const done = validate(source);
+  expect(done.startsWith(join(root, "_final"))).toBe(true);
+  expect(existsSync(publicationFile(done))).toBe(true);
+  expect(loadRevue(done).publication).toEqual(publication);
 });

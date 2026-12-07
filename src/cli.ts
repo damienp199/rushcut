@@ -8,8 +8,8 @@ import { measurePitchJumps } from "./engine/prosody";
 import { modelPath } from "./engine/config";
 import { refineWordBoundaries } from "./core/cuts";
 import { Look, LOOKS } from "./core/project";
-import { audioFile, findSource, config, inboxVideos, listVideos, loadProject, loadReference, saveProject, setConfig, workDir } from "./engine/workspace";
-import { exportProject, importAll, prepareProject, status, validate } from "./engine/pipeline";
+import { audioFile, findSource, config, inboxVideos, listVideos, loadProject, loadReference, publicationFile, saveProject, setConfig, workDir } from "./engine/workspace";
+import { exportProject, importAll, prepareProject, publishProject, status, validate } from "./engine/pipeline";
 import { cancelTask } from "./engine/tasks";
 import { corrections, summary } from "./core/learning";
 
@@ -18,7 +18,8 @@ import { corrections, summary } from "./core/learning";
  *   import                 inbox → un dossier par vidéo, puis préparation de chacune
  *   prepare <projet>       transcription, passe Claude, amélioration (relance une préparation échouée)
  *   auto <projet>          relance la passe Claude
- *   export <projet>        <vidéo>_final.mp4, vérifié
+ *   export <projet>        <vidéo>_final.mp4, vérifié (et la publication, si elle n'existe pas encore)
+ *   publication <projet>   (re)génère titres, description et tags (revue.json, publication.md)
  *   valider <projet>       range le projet exporté dans _final/ (reprendre <projet> : le remet en cours)
  *   cancel <projet>        annule la tâche en cours (le _final précédent reste intact)
  *   status [--json]        état de chaque projet
@@ -65,6 +66,10 @@ if (command === "import") {
 } else if (command === "export" || command === "render") {
   const out = await exportProject(source(), repoRoot);
   console.log(`→ ${out.output}`);
+} else if (command === "publication") {
+  const src = source();
+  await publishProject(src, repoRoot);
+  console.log(`→ ${publicationFile(src)}`);
 } else if (command === "valider" || command === "reprendre") {
   console.log(`→ ${validate(source(), command === "valider")}`);
 } else if (command === "cancel") {

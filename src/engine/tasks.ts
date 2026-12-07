@@ -4,11 +4,11 @@ import { killChildren } from "./run";
 import { projectDir, workspaceDir } from "./workspace";
 
 /**
- * Tâche longue d'un projet (préparation, export), décrite sur disque dans rushcut/tache.json : l'app, la ligne
+ * Tâche longue d'un projet (préparation, export, publication), décrite sur disque dans rushcut/tache.json : l'app, la ligne
  * de commande et Claude voient le même état (ADR 0018). Le fichier sert aussi de verrou ; il disparaît à la fin
  * de la tâche, sauf en cas d'échec où il garde l'erreur jusqu'au prochain lancement.
  */
-export type TaskKind = "preparation" | "export";
+export type TaskKind = "preparation" | "export" | "publication";
 export interface Task {
   tache: TaskKind;
   progression: number;

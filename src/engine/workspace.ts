@@ -3,6 +3,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameS
 import { homedir } from "node:os";
 import { basename, dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
 import { Look, parseProject, type Project } from "../core/project";
+import { publicationMarkdown } from "../core/publication";
 import { parseRevue, type Revue } from "../core/revue";
 
 const VIDEO_EXT = new Set([".mp4", ".mov", ".m4v", ".mkv", ".webm"]);
@@ -242,7 +243,12 @@ export function loadRevue(source: string): Revue {
   return parseRevue(existsSync(f) ? JSON.parse(readFileSync(f, "utf8")) : undefined);
 }
 
+/** Copie lisible de la publication, à côté du _final.mp4 (part avec lui dans _final/) ; réécrite, jamais relue. */
+export const publicationFile = (source: string) => join(projectRoot(source), "publication.md");
+
 export function saveRevue(source: string, revue: Revue): void {
   mkdirSync(projectDir(source), { recursive: true });
   writeFileSync(revueFile(source), JSON.stringify(revue, null, 2) + "\n");
+  if (revue.publication) writeFileSync(publicationFile(source), publicationMarkdown(revue.publication));
+  else rmSync(publicationFile(source), { force: true });
 }

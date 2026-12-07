@@ -4,6 +4,7 @@ import { outputSize } from "../core/style";
 import { autoEdit } from "./autoedit";
 import { modelPath, vadModelPath } from "./config";
 import { prepare } from "./prepare";
+import { generatePublication } from "./publication";
 import { render, type RenderResult } from "./render";
 import { importLock, readTask, running, runTask, type Task } from "./tasks";
 import { importInbox, inboxVideos, listVideos, loadProject, loadRevue, outputFile, outputVersions, projectDir, projectFile, reopenProject, saveRevue, validateProject } from "./workspace";
@@ -40,13 +41,31 @@ export async function prepareProject(source: string, repoRoot: string): Promise<
   });
 }
 
-/** projet.json enregistré → <vidéo>_final.mp4. Les notes faites ont été traitées par ce montage : retirées. */
+/**
+ * projet.json enregistré → <vidéo>_final.mp4. Le texte est alors définitif : Claude prépare la publication en même
+ * temps que le rendu, si elle n'existe pas encore (ADR 0025) ; un échec ne bloque pas l'export.
+ * Les notes faites ont été traitées par ce montage : retirées.
+ */
 export async function exportProject(source: string, repoRoot: string): Promise<RenderResult> {
   return runTask(source, "export", async (progress) => {
-    const out = await render(loadProject(source), repoRoot, (r) => progress(r, "Rendu"));
+    const p = loadProject(source);
+    const publication = loadRevue(source).publication
+      ? Promise.resolve(null)
+      : generatePublication(p, repoRoot).catch((e) => (console.error("Publication échouée :", e), null));
+    const out = await render(p, repoRoot, (r) => progress(r, "Rendu"));
+    const generated = await publication;
     const revue = loadRevue(source);
-    if (revue.notes.some((n) => n.done)) saveRevue(source, clearDone(revue));
+    saveRevue(source, clearDone(revue.publication || !generated ? revue : { ...revue, publication: generated }));
     return out;
+  });
+}
+
+/** (Re)génère la publication, même si elle existe déjà : de nouvelles propositions après une grosse retouche. */
+export async function publishProject(source: string, repoRoot: string): Promise<void> {
+  await runTask(source, "publication", async (progress) => {
+    progress(0.1, "Publication par Claude");
+    const publication = await generatePublication(loadProject(source), repoRoot);
+    saveRevue(source, { ...loadRevue(source), publication });
   });
 }
 
@@ -151,7 +170,6 @@ export function validate(source: string, done = true, version?: string): string 
   if (!done) return reopenProject(source);
   const moved = validateProject(source, version);
   // La vidéo terminée ne garde pas de note ; sa publication part avec elle.
-  const revue = loadRevue(moved);
-  if (revue.notes.length) saveRevue(moved, clearNotes(revue));
+  saveRevue(moved, clearNotes(loadRevue(moved)));
   return moved;
 }

@@ -9,7 +9,8 @@ Commandes, depuis le dépôt Rushcut (`pnpm -C <dépôt> -s rushcut …` ailleur
 - `import` : déplace chaque vidéo de l'inbox dans son propre dossier puis la prépare (plusieurs minutes par vidéo ; lancer en arrière-plan).
 - `prepare <projet>` : relance une préparation échouée.
 - `auto <projet>` : relance la passe Claude (écrase ses décisions, jamais celles de l'utilisateur).
-- `export <projet>` : écrit `<vidéo>_final.mp4` dans le dossier du projet, puis le vérifie ; refusé si une tâche tourne déjà sur ce projet.
+- `export <projet>` : écrit `<vidéo>_final.mp4` dans le dossier du projet, puis le vérifie ; refusé si une tâche tourne déjà sur ce projet. Prépare aussi la publication (`publication.md` à côté), si elle n'existe pas encore.
+- `publication <projet>` : regénère titres, description et tags (écrase les choix faits en revue) ; écrit `publication.md`.
 - `valider <projet>` : range un projet exporté (tout son dossier) dans `_final/` ; `reprendre <projet>` le remet en cours.
 - `cancel <projet>` : annule la tâche en cours ; le `_final` précédent reste intact.
 - `bilan` : ce que l'utilisateur a corrigé par rapport à la passe Claude.
