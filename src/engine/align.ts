@@ -1,12 +1,10 @@
-import { createWriteStream, existsSync, readFileSync, renameSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { Readable } from "node:stream";
-import { pipeline } from "node:stream/promises";
 import { InferenceSession, Tensor } from "onnxruntime-node";
 import { letters, wordTimes } from "./ctc";
 
-/** Modèle MMS d'alignement (ONNX, ~1,2 Go), téléchargé à la première préparation. */
-const MODEL_URL = "https://huggingface.co/deskpai/ctc_forced_aligner/resolve/main/04ac86b67129634da93aea76e0147ef3.onnx";
+/** Modèle MMS d'alignement en fp16 (632 Mo), converti à l'installation par scripts/installer.sh (ADR 0006). */
+export const ALIGN_MODEL_FILE = "mms-align-fp16.onnx";
 const RATE = 16000;
 /** Le son passe dans le modèle par fenêtres de 30 s, avec 2 s de contexte de chaque côté (50 trames/s). */
 const WINDOW = 30 * RATE;
@@ -23,9 +21,10 @@ export async function alignWords(
   words: { text: string; start: number; end: number }[],
   wav: string,
   repoRoot: string,
+  /** Autre modèle à essayer (scripts/comparer-alignement.ts) ; sinon celui de models/. */
+  model = join(repoRoot, "models", ALIGN_MODEL_FILE),
 ): Promise<boolean> {
-  const model = join(repoRoot, "models", "mms-align.onnx");
-  await ensureModel(model);
+  if (!existsSync(model)) throw new Error(`modèle d'alignement absent (${model}) : lancer scripts/installer.sh`);
   const chars = words.map((w) => w.text.trim().split(/\s+/).flatMap(letters));
   // Comme ctc-forced-aligner : un mot sans lettre (≈, ponctuation) reste dans la suite, calé sur ce qui le précède.
   const index = words.flatMap((w, i) => (w.text.trim() ? [i] : []));
@@ -38,15 +37,6 @@ export async function alignWords(
     w.end = Math.max(t.end, t.start + 0.04);
   });
   return true;
-}
-
-async function ensureModel(file: string): Promise<void> {
-  if (existsSync(file)) return;
-  const res = await fetch(MODEL_URL);
-  if (!res.ok || !res.body) throw new Error(`modèle d'alignement : téléchargement impossible (${res.status})`);
-  const tmp = `${file}.part`;
-  await pipeline(Readable.fromWeb(res.body as import("node:stream/web").ReadableStream), createWriteStream(tmp));
-  renameSync(tmp, file);
 }
 
 /** Échantillons d'un WAV PCM 16 bits mono 16 kHz (celui que prépare ffmpeg), entre -1 et 1. */

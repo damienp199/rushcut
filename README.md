@@ -4,27 +4,17 @@ Montage vidéo automatique pour vidéos face caméra : tu déposes la vidéo bru
 
 ## Installation (une fois)
 
-Prérequis : Node 22+, pnpm, ffmpeg, whisper.cpp (`whisper-cli`), Claude Code (`claude`). Mac Apple Silicon recommandé.
+Prérequis : Mac Apple Silicon, [Claude Code](https://claude.com/claude-code). Copier-coller dans Claude Code :
 
-```bash
-brew install node pnpm ffmpeg whisper-cpp
+```text
+Installe Rushcut sur ce Mac : clone https://github.com/damienp199/rushcut dans ~/Rushcut (ou fais git pull s'il y est déjà), puis lance ~/Rushcut/scripts/installer.sh et corrige ce qui échoue. S'il demande Homebrew, donne-moi la commande à lancer dans le Terminal et attends. À la fin, ouvre ~/Applications/Rushcut.app.
 ```
 
-```bash
-pnpm install
-```
-
-```bash
-mkdir -p models && curl -L -o models/ggml-large-v3-turbo-q5_0.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin && curl -L -o models/ggml-silero-v5.1.2.bin https://huggingface.co/ggml-org/whisper-vad/resolve/main/ggml-silero-v5.1.2.bin && curl -L -o models/voix.rnnn https://raw.githubusercontent.com/GregorR/rnnoise-models/master/somnolent-hogwash-2018-09-01/sh.rnnn
-```
-
-Le modèle d'alignement des mots (`models/mms-align.onnx`, 1,2 Go) se télécharge tout seul à la première préparation.
+Le script installe ffmpeg, whisper.cpp, Node et pnpm (Homebrew), les dépendances, les modèles (~1,3 Go à télécharger, dont le modèle d'alignement converti en fp16) et crée `~/Applications/Rushcut.app`. Mise à jour : redonner le même prompt.
 
 ## Utilisation
 
-```bash
-pnpm start
-```
+Ouvrir Rushcut depuis `~/Applications` (ou `pnpm start` dans le dossier).
 
 1. Dépose une vidéo dans l'inbox (`~/Desktop/montage/_inbox/` par défaut ; dossiers et look se règlent dans l'app (roue) ou avec `pnpm rushcut reglages`). Elle part dans son propre dossier de projet et se prépare toute seule (environ 1 min pour 3 min de vidéo) ; app fermée : `pnpm rushcut import`.
 2. Ouvre-la dans l'app. Corrige dans la transcription, ou demande à Claude dans le chat (« coupe le passage sur… », « accroche plus courte »).

@@ -7,6 +7,6 @@ await build({
   format: "cjs",
   outdir: "dist",
   outExtension: { ".js": ".cjs" },
-  external: ["electron"],
+  external: ["electron", "onnxruntime-node"],
   logLevel: "warning",
 });
