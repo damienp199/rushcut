@@ -152,6 +152,8 @@ ipcMain.handle("ask-claude", (_e, project: Project, message: string, sel: [numbe
 ipcMain.handle("stop-claude", () => stopClaude());
 
 app.whenReady().then(() => {
+  // Lancée par `electron .` (pas de .app empaquetée) : l'icône du Dock vient d'ici. Source : assets/icon.svg.
+  app.dock?.setIcon(join(repoRoot, "assets", "icon.png"));
   // Fenêtre à la taille de l'écran disponible (pas une taille fixe qui bloque l'agrandissement), plein écran
   // autorisé, et menus standard de macOS (Présentation → Plein écran, ⌃⌘F ; Fenêtre → Réduire / Zoom).
   Menu.setApplicationMenu(
