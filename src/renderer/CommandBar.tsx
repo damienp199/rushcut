@@ -8,6 +8,10 @@ interface Props {
   clock: ReactNode;
   rate: number;
   onRate(r: number): void;
+  /** Plusieurs mots sélectionnés : la lecture boucle sur eux, sauf si on coupe la boucle (⌘L). */
+  canLoop: boolean;
+  loop: boolean;
+  onToggleLoop(): void;
   /** Passages retirés affichés, et joués par l'aperçu (la source entière). */
   showDeleted: boolean;
   onShowDeleted(v: boolean): void;
@@ -28,6 +32,7 @@ const Icon = ({ d, w = 1.75, size = 16 }: { d: string[]; w?: number; size?: numb
 const SPEAKER = "M11 5 6 9H2v6h4l5 4V5Z";
 const MUTED = [SPEAKER, "M22 9l-6 6", "M16 9l6 6"];
 const SOUND = [SPEAKER, "M15.5 8.5a5 5 0 0 1 0 7", "M19 5a10 10 0 0 1 0 14"];
+const LOOP = ["m17 2 4 4-4 4", "M3 11v-1a4 4 0 0 1 4-4h14", "m7 22-4-4 4-4", "M21 13v1a4 4 0 0 1-4 4H3"];
 /** Deux bornes et une flèche retour : les frontières reviennent en automatique. */
 const FRONTIERS = ["M5 4H3v16h2", "M19 4h2v16h-2", "M16 12a4 4 0 1 1-1.2-2.85", "M16 6.5v3h-3"];
 
@@ -60,7 +65,7 @@ const Sep = () => <span className="mx-2.5 h-[22px] w-px shrink-0 bg-line" />;
 
 /**
  * La barre de commandes, en bas de l'écran : tout ce qui agit, en groupes. Lecture (▶, temps, vitesse,
- * original) · texte (sur la sélection) · son (frontières). Claude a sa colonne, à droite.
+ * boucle, original) · texte (sur la sélection) · son (frontières). Claude a sa colonne, à droite.
  */
 export function CommandBar(props: Props) {
   return (
@@ -69,6 +74,16 @@ export function CommandBar(props: Props) {
         <PlayButton playing={props.playing} onClick={props.onPlay} />
         <span className="flex items-center gap-1.5 whitespace-nowrap">{props.clock}</span>
         <RateButton rate={props.rate} onRate={props.onRate} />
+        <button
+          className="btn btn-icon toggle"
+          aria-pressed={props.loop}
+          aria-label="Boucle (⌘L)"
+          title="Boucle (⌘L)"
+          disabled={!props.canLoop}
+          onClick={props.onToggleLoop}
+        >
+          <Icon d={LOOP} />
+        </button>
         <button
           className="switch switch-icon ml-1"
           role="switch"

@@ -156,8 +156,11 @@ export function Editor({ initial, nav, status, onReview }: Props) {
         e.preventDefault();
         keysRef.current.toggleBreak();
       }
-      // L : vitesse ×2 (à nouveau : ×1).
-      if (e.key.toLowerCase() === "l" && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      // ⌘L : couper / remettre la boucle ; L : vitesse ×2 (à nouveau : ×1).
+      if (e.key.toLowerCase() === "l" && e.metaKey) {
+        e.preventDefault();
+        setLoopOff((v) => !v);
+      } else if (e.key.toLowerCase() === "l" && !e.metaKey && !e.ctrlKey && !e.altKey) {
         e.preventDefault();
         setRate((r) => (r === 1 ? 2 : 1));
       }
@@ -227,7 +230,11 @@ export function Editor({ initial, nav, status, onReview }: Props) {
   }, [project, bounds, sel]);
   const rangeKey = range ? `${range.from.toFixed(3)}-${range.to.toFixed(3)}` : "";
   // Plusieurs mots sélectionnés = boucle sur eux ; un seul mot ou rien : la lecture continue.
-  const loop = !!sel && sel[1] > sel[0] && !!range;
+  // Couper la boucle (bouton, ⌘L) vaut pour cette sélection : une nouvelle la remet.
+  const canLoop = !!sel && sel[1] > sel[0] && !!range;
+  const [loopOff, setLoopOff] = useState(false);
+  useEffect(() => setLoopOff(false), [sel?.[0], sel?.[1]]);
+  const loop = canLoop && !loopOff;
   useEffect(() => {
     preview.current?.loop(loop && range ? range : null);
   }, [loop, rangeKey]);
@@ -446,6 +453,9 @@ export function Editor({ initial, nav, status, onReview }: Props) {
           }
           rate={rate}
           onRate={setRate}
+          canLoop={canLoop}
+          loop={loop}
+          onToggleLoop={() => setLoopOff((v) => !v)}
           showDeleted={showDeleted}
           onShowDeleted={setShowDeleted}
           text={
