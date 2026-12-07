@@ -5,6 +5,7 @@ import { segments, toOutput } from "../core/timeline";
 import { videoState } from "../core/videostate";
 import type { ProjectStatus } from "../engine/pipeline";
 import { PlayButton, RateButton } from "./CommandBar";
+import { PublicationPanel } from "./PublicationPanel";
 import { fmt, NoteIcon, ReviewNotes, type Draft } from "./ReviewNotes";
 import { useRevue } from "./useRevue";
 
@@ -48,7 +49,9 @@ export function Review({ status, onValidate, onRetouch }: { status: ProjectStatu
     api.load(status.source).then(setProject);
   }, [status.source, status.edited]);
   const segs = useMemo(() => (project ? segments(project) : []), [project]);
-  const [revue, update] = useRevue(status.source);
+  // Publication regénérée (tâche) : on relit la revue quand elle se termine.
+  const generating = status.task?.tache === "publication" && !status.task.erreur;
+  const [revue, update] = useRevue(status.source, generating);
   const notes = useMemo(() => [...(revue?.notes ?? [])].sort((a, b) => a.at - b.at), [revue]);
   const outTime = (n: Note) => toOutput(segs, n.at);
   // Le dernier export correspond au montage tant que la vidéo est à valider ; sur un autre, on ne note pas.
@@ -111,6 +114,14 @@ export function Review({ status, onValidate, onRetouch }: { status: ProjectStatu
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex min-h-0 flex-1">
+        {revue && (
+          <PublicationPanel
+            publication={revue.publication}
+            generating={generating}
+            onChange={(publication) => update((r) => ({ ...r, publication }))}
+            onGenerate={() => api.publish(status.source)}
+          />
+        )}
         <div className="flex min-h-0 min-w-0 flex-1 items-center justify-center bg-video p-6">
           {url && (
             // La date en clé : un nouvel export recharge la vidéo. Rien sur l'image : un clic lit ou met en pause.
