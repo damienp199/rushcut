@@ -79,6 +79,12 @@ _Avoid_ : emphase, highlight
 Texte affiché au début de la vidéo pour retenir le spectateur ; s'écrit en tête du texte.
 _Avoid_ : hook (hors code), titre
 
+**Bilan** :
+Ce que l'utilisateur a corrigé dans les décisions automatiques, sur les vidéos validées, par version : l'actuelle et la précédente, son repère.
+
+**Version** :
+Version du montage (code de la passe Claude et règles) ou des frontières, gardée avec chaque décision ; un changement de fond en ouvre une nouvelle.
+
 **Fusionner** :
 Faire un seul mot de deux mots voisins, quand la transcription en a fait deux : on corrige les deux mots en retirant l'espace.
 

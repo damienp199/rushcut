@@ -13,7 +13,7 @@ Commandes, depuis le dépôt Rushcut (`pnpm -C <dépôt> -s rushcut …` ailleur
 - `publication <projet>` : regénère titres, description et tags (écrase les choix faits en revue) ; écrit `publication.md`.
 - `valider <projet>` : range un projet exporté (tout son dossier) dans `_final/` ; `reprendre <projet>` le remet en cours.
 - `cancel <projet>` : annule la tâche en cours ; le `_final` précédent reste intact.
-- `bilan` : ce que l'utilisateur a corrigé par rapport à la passe Claude.
+- `bilan [--exemples]` : ce que l'utilisateur a corrigé sur les vidéos validées, version actuelle et précédente ; `--exemples` cite les corrections en contexte.
 - `reglages [--dossier <chemin>] [--inbox <chemin>] [--look <look>]` : lit ou règle les dossiers et le look de toutes les vidéos (naturel, cinema, chaud, froid, film, sombre).
 
 N'exporter que sur demande : l'utilisateur relit le montage dans l'app avant. L'app ouverte affiche tout ce que ces commandes font.

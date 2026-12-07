@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { envelope, refineWordBoundaries, silencesFromSpeech } from "../core/cuts";
+import { VERSIONS } from "../core/learning";
 import { frames, refineEdges } from "../core/raccord";
 import { Project, type Silence, type Word } from "../core/project";
 import { alignWords } from "./align";
@@ -68,6 +69,7 @@ export async function prepare(source: string, opts: PrepareOptions): Promise<Pro
     width,
     height,
     profile: height > width ? "short" : "long",
+    frontieres: VERSIONS.frontieres,
     words: allWords,
     silences,
   });

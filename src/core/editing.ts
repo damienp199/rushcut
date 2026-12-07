@@ -66,7 +66,8 @@ export function applyEdit(p: Project, r: EditResponse): EditStats {
       const w = p.words[i]!;
       if (w.cut) continue;
       w.cut = true;
-      w.cutType = type ?? "superflu";
+      // Sans type connu, la coupe le dit : le bilan ne la confond pas avec un vrai « superflu ».
+      w.cutType = type && type in CUT_TYPES ? type : "sans type";
       w.cutReason = reason ?? "";
       cuts++;
     }

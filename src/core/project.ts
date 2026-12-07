@@ -83,6 +83,8 @@ export const Project = z.object({
   hook: z.string().default(""),
   hookDuration: z.number().default(3),
   settings: Settings.default(Settings.parse({})),
+  /** Version des frontières automatiques qui ont posé celles des mots (core/learning.ts) ; absente = d'avant les versions. */
+  frontieres: z.number().optional(),
   words: z.array(Word),
   silences: z.array(Silence),
 });

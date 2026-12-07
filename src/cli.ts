@@ -1,7 +1,7 @@
 import { readPcm16 } from "./engine/prepare";
 import { frames, refineEdges } from "./core/raccord";
 import { join } from "node:path";
-import { autoEdit } from "./engine/autoedit";
+import { autoEdit, montageVersion } from "./engine/autoedit";
 import { alignWords } from "./engine/align";
 import { recoverGaps } from "./engine/recover";
 import { measurePitchJumps } from "./engine/prosody";
@@ -11,7 +11,7 @@ import { Look, LOOKS } from "./core/project";
 import { audioFile, findSource, config, inboxVideos, listVideos, loadProject, loadReference, publicationFile, saveProject, setConfig, workDir } from "./engine/workspace";
 import { exportProject, importAll, prepareProject, publishProject, status, validate } from "./engine/pipeline";
 import { cancelTask } from "./engine/tasks";
-import { corrections, summary } from "./core/learning";
+import { bilan, VERSIONS } from "./core/learning";
 
 /**
  * Tout le pipeline sans l'app (pnpm rushcut <commande>) ; <projet> = nom du dossier, son chemin ou la vidéo.
@@ -23,7 +23,7 @@ import { corrections, summary } from "./core/learning";
  *   valider <projet>       range le projet exporté dans _final/ (reprendre <projet> : le remet en cours)
  *   cancel <projet>        annule la tâche en cours (le _final précédent reste intact)
  *   status [--json]        état de chaque projet
- *   bilan                  ce que l'utilisateur a corrigé (calibrage)
+ *   bilan [--exemples]     ce que l'utilisateur a corrigé, par version (calibrage)
  *   reglages [--dossier <chemin>] [--inbox <chemin>] [--look <look>]
  */
 const repoRoot = join(import.meta.dirname, "..");
@@ -75,11 +75,11 @@ if (command === "import") {
 } else if (command === "cancel") {
   console.log(cancelTask(source()) ? "Annulé" : "Aucune tâche");
 } else if (command === "bilan") {
-  // Ce que l'utilisateur a corrigé, sur toutes les vidéos préparées (core/learning.ts).
-  const all = listVideos()
-    .filter((v) => v.status !== "brut")
-    .map((v) => corrections(loadProject(v.source), loadReference(v.source)));
-  console.log(`${all.length} vidéos\n${summary(all)}`);
+  // Ce que l'utilisateur a corrigé sur les vidéos validées, par version (core/learning.ts, ADR 0027).
+  const videos = listVideos()
+    .filter((v) => v.done && v.status !== "brut")
+    .map((v) => ({ project: loadProject(v.source), reference: loadReference(v.source) }));
+  console.log(bilan(videos, { montage: montageVersion(repoRoot), frontieres: VERSIONS.frontieres }, process.argv.includes("--exemples")));
 } else if (command === "pitch") {
   const src = source();
   // Mesure les sauts d'intonation aux blancs d'un projet existant.
@@ -102,6 +102,7 @@ if (command === "import") {
   // Aligne précisément les mots d'un projet existant (sans perdre les décisions de montage).
   const p = loadProject(src);
   const ok = await alignWords(p.words, audioFile(src), workDir(src), repoRoot);
+  p.frontieres = VERSIONS.frontieres;
   saveProject(p);
   console.log(ok ? `${p.words.length} mots alignés` : "Alignement impossible, temps inchangés");
 } else if (command === "refine") {
@@ -109,6 +110,7 @@ if (command === "import") {
   // Recale les frontières de mots d'un projet existant sur le son (sans perdre les décisions de montage).
   const p = loadProject(src);
   refineWordBoundaries(p.words, p.silences);
+  p.frontieres = VERSIONS.frontieres;
   saveProject(p);
   console.log(`${p.words.length} mots recalés`);
 } else if (command === "raccord") {
@@ -122,6 +124,7 @@ if (command === "import") {
     if (w.startOffset) w.startOffset -= Math.round((w.start - before[i]!.start) * 1000);
     if (w.endOffset) w.endOffset -= Math.round((w.end - before[i]!.end) * 1000);
   });
+  p.frontieres = VERSIONS.frontieres;
   saveProject(p);
   console.log(`${moved} bords de mots rattrapés`);
 } else if (command === "auto") {

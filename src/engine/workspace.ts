@@ -226,8 +226,8 @@ export function referenceFile(source: string): string {
   return join(projectDir(source), "reference.json");
 }
 
-export function saveReference(project: Project): void {
-  writeFileSync(referenceFile(project.source), JSON.stringify(reference(project), null, 2));
+export function saveReference(project: Project, montage: string): void {
+  writeFileSync(referenceFile(project.source), JSON.stringify(reference(project, montage), null, 2));
 }
 
 export function loadReference(source: string): Reference | null {

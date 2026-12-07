@@ -1,40 +1,36 @@
-# Règles de montage
+# Montage
 
-Ce que Claude applique quand il monte une vidéo face caméra en français. Les blancs sont tous coupés par défaut, pour un rythme serré.
+Une vidéo face caméra, regardée sur téléphone : chaque seconde sans contenu fait décrocher. Les blancs sont déjà coupés. Retire ce qui gêne l'écoute sans toucher au propos, puis pose sous-titres, mots clés, pauses et accroche. Les défauts de parole (tics, faux départs, bredouillements) se coupent sans hésiter. Pour le discours (répétition, reformulation, transition), une coupe de trop fait chercher à l'utilisateur ce qui a disparu : dans le doute, garde.
 
 ## Coupes
 
-On coupe la forme (faux-départ, tic, prise ratée), et on resserre le discours : idée dite deux fois (répétition, garder la meilleure formulation), reformulation qui n'apporte rien (reformulation), transition creuse type « donc voilà », « du coup pour revenir à ça » (transition). Les digressions et les exemples restent : pour aller plus loin, l'utilisateur le demande dans le chat.
+Chaque coupe a un type et une raison courte (« redit l'idée du mot 120 ») :
 
-Toujours :
+- faux-départ : phrase commencée puis recommencée ;
+- tic : mot ou son de remplissage, y compris un adverbe vide (« justement », « totalement », « quelque part », « en fait ») ;
+- prise ratée : passage raté puis refait ;
+- répétition : idée dite deux fois, garder la meilleure formulation ; une répétition voulue pour insister reste ;
+- reformulation : redit sans rien apporter, phrase entière ou simple proposition (« dans ton match, dans ta compétition ») ;
+- transition : liaison creuse (« donc voilà », « du coup pour revenir à ça »).
 
-- Couper des phrases ou propositions entières, jamais au milieu d'une phrase, sauf faux départ ou tic.
-- Ne jamais couper l'accroche des premières phrases, l'idée principale ni l'appel à l'action de la fin.
-- Une répétition volontaire pour insister se garde.
-- En cas de doute, ne pas couper.
+Les digressions et les exemples font partie du propos : ils restent.
 
-Parole que la transcription avait sautée puis retrouvée à la réécoute (marquée « ~ ») : presque toujours des faux départs, des débuts de phrase recommencés ou des répétitions. Couper ceux qui recommencent une phrase (faux-départ) ; garder ceux qui portent du sens.
+Une coupe peut tomber au milieu d'une phrase, pourvu que ce qui reste se tienne à l'oral. L'accroche des premières phrases, l'idée principale et l'appel à l'action de la fin restent toujours.
 
-Passages longs inintelligibles (marqués « ≈ ») : probablement des bredouillements. Les couper (tic) entre deux phrases ou autour d'un faux départ ; les garder au milieu d'une phrase.
-
-Chaque coupe porte un type (faux-départ, tic, prise ratée, répétition, reformulation, transition, digression, exemple, superflu) et une raison courte qui la justifie (ex. « redit l'idée du mot 120 »).
+« ~ » (parole retrouvée à la réécoute) : souvent un début de phrase recommencé, à couper (faux-départ) ; garder ce qui porte du sens. « ≈ » (passage inintelligible) : un bredouillement, à couper (tic), même au milieu d'une phrase.
 
 ## Sous-titres
 
-Groupes de sens de 1 à 4 mots, lisibles d'un coup d'œil :
+Groupes de sens de 1 à 4 mots, lisibles d'un coup d'œil. Un article reste avec son nom, une préposition avec son complément, un pronom avec son verbe ; une fin de phrase termine un groupe ; un mot fort peut rester seul.
 
-- ne jamais séparer un article de son nom, une préposition de son complément, un pronom de son verbe ;
-- un mot fort peut rester seul pour l'impact ;
-- une fin de phrase termine toujours un groupe.
+## Mots clés
 
-## Mots mis en avant
-
-Le mot qui porte l'idée, un chiffre, une promesse, un contraste. Environ un mot toutes les 2 ou 3 phrases, jamais un mot-outil, jamais un mot coupé.
+Le mot qui porte l'idée, un chiffre, une promesse, un contraste : environ un toutes les 2 ou 3 phrases, jamais un mot-outil ni un mot coupé.
 
 ## Pauses gardées
 
-Seulement celles qui servent le propos : silence après une question au spectateur, temps avant une chute ou une phrase forte, respiration entre deux idées distinctes. Rare : quelques-unes au plus.
+Quelques-unes au plus, quand le silence sert le propos : après une question au spectateur, avant une chute, entre deux idées distinctes.
 
 ## Accroche
 
-3 à 7 mots affichés en haut au début, tirés de la promesse principale de la vidéo, avec les mots de l'auteur.
+3 à 7 mots, tirés de la promesse principale, avec les mots de l'auteur.

@@ -15,12 +15,13 @@ App Electron de montage d'une vidéo face caméra : Claude monte, l'utilisateur 
 - `projet.json` (schéma `core/project.ts`) est la seule source de vérité ; les temps `start`/`end` sont en secondes de la vidéo brute, `core/timeline.ts` en déduit les temps de sortie.
 - Le style des sous-titres vit uniquement dans `core/style.ts` + `video/Main.tsx`.
 - Interface sans légende ni texte explicatif : libellés courts, une action principale par contexte, au plus une infobulle (`title`).
+- Changement de fond de ce que produit la passe Claude ou des frontières automatiques (pas un refactor) : incrémenter sa version dans `VERSIONS` (`core/learning.ts`, ADR 0027).
 - Après chaque modification : `pnpm test` et `pnpm typecheck`.
 
 ## Outils
 
 - `pnpm dev:ui` : l'interface seule dans un navigateur (http://localhost:5199), simulée par `renderer/devApi.ts` à partir de `dev-public/` (hors git : `dev-fixture.json` = un projet.json, `montage.mp4` = une vidéo).
-- `pnpm -s rushcut <commande>` (`src/cli.ts`, skill `.claude/skills/rushcut`) : tout le pipeline sans l'app (import, prepare, auto, export, valider, cancel, status, bilan, reglages). `bilan` : ce que l'utilisateur a corrigé ; sert à régler le raccord et la passe Claude.
+- `pnpm -s rushcut <commande>` (`src/cli.ts`, skill `.claude/skills/rushcut`) : tout le pipeline sans l'app (import, prepare, auto, export, valider, cancel, status, bilan, reglages). `bilan [--exemples]` : ce que l'utilisateur a corrigé, par version ; sert à régler le raccord et la passe Claude.
 
 ## Pièges
 
