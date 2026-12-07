@@ -51,7 +51,7 @@ Opérations possibles (numéros de mots) :
 ${history.length ? `Échange précédent :\n${history.slice(-8).map((t) => `${t.role === "user" ? "Utilisateur" : "Toi"} : ${t.text}`).join("\n")}\n` : ""}Demande : ${message}
 
 Réponds UNIQUEMENT avec un objet JSON : {"reponse": "une ou deux phrases en français sur ce que tu fais", "operations": [...]}
-Pour un nouvel avis, ajoute "idee": "…" et "propositions": [{"de":n,"a":n,"type":"…","raison":"…"}] (rien dans operations) : l'app les affiche à l'utilisateur, ne les répète pas dans reponse.`;
+Pour un nouvel avis : "reponse" est le message de l'avis (voir <avis>, sauts de ligne en \n), rien dans operations, et ajoute "idee": "…" et "propositions": [{"de":n,"a":n,"type":"…","raison":"…"}] pour les coupes qu'il propose.`;
 
 /** Demande en cours, que le bouton stop interrompt. */
 let pending: AbortController | null = null;
@@ -81,7 +81,7 @@ export async function askClaude(
     const ops = Array.isArray(json.operations) ? json.operations : [];
     // Vérifie sur une copie : les opérations invalides sont signalées dans la réponse.
     const { errors } = applyOps(structuredClone(project), ops);
-    const next = toAvis(project, json);
+    const next = toAvis(project, { ...json, message: json.reponse });
     return { reply: [json.reponse ?? "", ...errors.map((e) => `(ignoré : ${e})`)].filter(Boolean).join(" "), ops, ...(next && { avis: next }) };
   } catch {
     return { reply: answer.trim(), ops: [] };

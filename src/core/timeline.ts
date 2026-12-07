@@ -7,8 +7,12 @@ export interface Interval {
 }
 
 /** Morceau de la source conservé, placé sur la timeline de sortie. */
-export interface Segment extends Interval {
+/** Ce qu'il faut d'un segment pour passer d'un temps source à un temps de sortie. */
+export interface Passage extends Interval {
   outStart: number;
+}
+
+export interface Segment extends Passage {
   index: number;
   /** Cadrage zoomé (punch-in) sur ce segment. */
   zoomed: boolean;
@@ -90,7 +94,7 @@ export function originalSegments(p: Project): Segment[] {
   return [{ start: 0, end: p.duration, outStart: 0, index: 0, zoomed: false, runStart: 0, runEnd: p.duration }];
 }
 
-export function outputDuration(segs: Segment[]): number {
+export function outputDuration(segs: Passage[]): number {
   const last = segs[segs.length - 1];
   return last ? last.outStart + (last.end - last.start) : 0;
 }
@@ -108,7 +112,7 @@ export function skipTarget(segs: Segment[], t: number, duration: number): number
 }
 
 /** Temps source → temps de sortie. Un temps dans un passage coupé est ramené au début du segment suivant. */
-export function toOutput(segs: Segment[], t: number): number {
+export function toOutput(segs: Passage[], t: number): number {
   for (const s of segs) {
     if (t < s.start) return s.outStart;
     if (t < s.end) return s.outStart + (t - s.start);
@@ -189,7 +193,7 @@ export function frameSegments(segs: Segment[], fps: number): FrameSegment[] {
 }
 
 /** Temps de sortie → temps source (pour synchroniser la transcription avec la lecture). */
-export function fromOutput(segs: Segment[], t: number): number {
+export function fromOutput(segs: Passage[], t: number): number {
   for (const s of segs) {
     const len = s.end - s.start;
     if (t < s.outStart + len) return s.start + Math.max(0, t - s.outStart);

@@ -35,13 +35,13 @@ it("un projet dont la préparation tourne encore ne s'ouvre pas, même si projet
 it("noter en revue laisse la vidéo à valider", () => {
   const source = exported();
   expect(videoState(status()[0]!)).toBe("a-valider");
-  saveRevue(source, { notes: [{ id: "a", at: 3, text: "souffle", done: false }], publication: null, avis: null });
+  saveRevue(source, { notes: [{ id: "a", at: 3, text: "souffle", done: false }], publication: null, avis: null, exporte: null });
   expect(videoState(status()[0]!)).toBe("a-valider");
 });
 
 it("valider vide les notes", () => {
   const source = exported();
-  saveRevue(source, { notes: [{ id: "a", at: 3, text: "", done: false }], publication: null, avis: null });
+  saveRevue(source, { notes: [{ id: "a", at: 3, text: "", done: false }], publication: null, avis: null, exporte: null });
   const done = validate(source);
   expect(loadRevue(done).notes).toEqual([]);
 });
@@ -49,7 +49,7 @@ it("valider vide les notes", () => {
 it("la publication s'écrit dans publication.md, qui part avec la vidéo à la validation", () => {
   const source = exported();
   const publication = { titles: ["Titre"], title: 0, description: "Desc", tags: [{ text: "tag", on: true }] };
-  saveRevue(source, { notes: [], publication, avis: null });
+  saveRevue(source, { notes: [], publication, avis: null, exporte: null });
   expect(readFileSync(publicationFile(source), "utf8")).toBe("# Titre\n\nDesc\n\n#tag\n");
   const done = validate(source);
   expect(done.startsWith(join(root, "_final"))).toBe(true);

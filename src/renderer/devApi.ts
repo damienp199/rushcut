@@ -36,7 +36,7 @@ if (!("rushcut" in window)) {
         if (progression < 1) return { ...p, task: { ...p.task, progression } };
         clearInterval(timer);
         if (p.task.tache === "publication") {
-          const r = revues.get(source) ?? { notes: [], publication: null, avis: null };
+          const r = revues.get(source) ?? { notes: [], publication: null, avis: null, exporte: null };
           revues.set(source, { ...r, publication: { ...samplePublication(p.hook), titles: ["Agis avant d'être prêt", p.hook, "Le doute grandit quand tu attends"] } });
           return { ...p, task: null };
         }
@@ -60,8 +60,11 @@ if (!("rushcut" in window)) {
         { id: "n3", at: 95, text: "Trop long, couper la répétition", done: false },
       ],
       publication: samplePublication(p.hook.trim()),
+      exporte: null,
       // Avis simulé : deux passages proposés, s'il y a assez de mots.
       avis: toAvis(p, {
+        message:
+          "J'ai regardé ta vidéo. Si je comprends bien, ton idée centrale, c'est qu'il faut agir avant d'être prêt, parce que le doute grandit quand on attend.\n\nSi c'est bien ça, voici ce que je couperais :\n- « Donc elle prend notamment l'étude… » : tu parles de l'étude en détail, ça retarde ta promesse.\n- « Et donc ce qu'elle a constaté… » : ça redit le premier exemple.\n\nSi ce n'est pas ton idée centrale, dis-le-moi. Sinon, fais tes coupes ou demande-moi de les appliquer.",
         idee: "Agir avant d'être prêt, parce que le doute grandit quand on attend",
         propositions: p.words.length > 90 ? [{ de: 40, a: 55, type: "digression", raison: "parle de son matériel, pas de la méthode" }, { de: 80, a: 88, type: "exemple", raison: "redit le premier exemple" }] : [],
       }),
@@ -85,7 +88,7 @@ if (!("rushcut" in window)) {
       emit();
       return source;
     },
-    loadRevue: async (source) => (await ready, structuredClone(revues.get(source) ?? { notes: [], publication: null, avis: null })),
+    loadRevue: async (source) => (await ready, structuredClone(revues.get(source) ?? { notes: [], publication: null, avis: null, exporte: null })),
     saveRevue: async (source, revue) => void revues.set(source, structuredClone(revue)),
     publish: async (source) => {
       projects = projects.map((x) => (x.source === source ? { ...x, task: task("publication", 0) } : x));

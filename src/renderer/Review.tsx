@@ -48,14 +48,16 @@ export function Review({ status, onValidate, onRetouch }: { status: ProjectStatu
   useEffect(() => {
     api.load(status.source).then(setProject);
   }, [status.source, status.edited]);
-  const segs = useMemo(() => (project ? segments(project) : []), [project]);
+  const state = videoState(status);
   // Publication regénérée (tâche) : on relit la revue quand elle se termine.
   const generating = status.task?.tache === "publication" && !status.task.erreur;
   const [revue, update] = useRevue(status.source, `${status.task?.tache ?? ""}${status.final?.date ?? ""}`);
   const notes = useMemo(() => [...(revue?.notes ?? [])].sort((a, b) => a.at - b.at), [revue]);
-  const outTime = (n: Note) => toOutput(segs, n.at);
-  // Le dernier export correspond au montage tant que la vidéo est à valider ; sur un autre, on ne note pas.
-  const canNote = !!project && !!revue && !older && videoState(status) === "a-valider";
+  // Passages du dernier export ; pour un export d'avant leur enregistrement, le montage, tant qu'il n'a pas été
+  // retouché. Sur un export plus ancien, ou une vidéo terminée, on ne note pas.
+  const segs = useMemo(() => revue?.exporte ?? (project && state === "a-valider" ? segments(project) : null), [revue, project, state]);
+  const outTime = (n: Note) => toOutput(segs ?? [], n.at);
+  const canNote = !!segs && !!revue && !older && state !== "terminee";
   const [draft, setDraft] = useState<Draft | null>(null);
   const [active, setActive] = useState<string | null>(null);
   const startNote = () => {
@@ -64,8 +66,8 @@ export function Review({ status, onValidate, onRetouch }: { status: ProjectStatu
     setDraft({ t: video.current?.currentTime ?? 0, text: "" });
   };
   const saveNote = () => {
-    if (!draft || !project) return;
-    const note: Note = { id: crypto.randomUUID(), at: noteTime(project, draft.t), text: draft.text.trim(), done: false };
+    if (!draft || !segs) return;
+    const note: Note = { id: crypto.randomUUID(), at: noteTime(segs, draft.t), text: draft.text.trim(), done: false };
     update((r) => ({ ...r, notes: [...r.notes, note] }));
     setDraft(null);
   };

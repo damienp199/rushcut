@@ -1,12 +1,11 @@
 import { z } from "zod";
-import { applyOps, type Op } from "./operations";
 import type { Project } from "./project";
-import { outputDuration, segments } from "./timeline";
 
 /**
- * L'avis de Claude (ADR 0028) : l'idée centrale qu'il comprend et ce qu'il propose de retirer pour la servir.
- * Rien n'est appliqué tant que l'utilisateur ne le décide pas. Les passages sont en secondes de la vidéo brute :
- * une correction de texte, qui renumérote les mots, ne les décale pas.
+ * L'avis de Claude (ADR 0028) : son retour de monteur, premier message du chat, et derrière lui l'idée centrale et
+ * les passages qu'il propose de retirer, que Claude relit quand on lui demande de les appliquer. Rien n'est retiré
+ * sans demande. Les passages sont en secondes de la vidéo brute : une correction de texte, qui renumérote les mots,
+ * ne les décale pas.
  */
 export const Proposition = z.object({
   start: z.number(),
@@ -17,6 +16,8 @@ export const Proposition = z.object({
 export type Proposition = z.infer<typeof Proposition>;
 
 export const Avis = z.object({
+  /** Le message, tel que l'utilisateur le lit dans le chat. */
+  message: z.string().default(""),
   idee: z.string(),
   propositions: z.array(Proposition).default([]),
 });
@@ -24,6 +25,7 @@ export type Avis = z.infer<typeof Avis>;
 
 /** Ce que Claude renvoie : des numéros de mots. */
 export interface AvisResponse {
+  message?: string;
   idee?: string;
   propositions?: { de: number; a: number; type?: string; raison?: string }[];
 }
@@ -38,7 +40,7 @@ export function toAvis(p: Project, r: AvisResponse | undefined): Avis | null {
       ? [{ start: p.words[de]!.start, end: p.words[a]!.end, type: type || "digression", raison: raison ?? "" }]
       : [],
   );
-  return { idee, propositions };
+  return { message: r?.message?.trim() ?? "", idee, propositions };
 }
 
 /** Mots d'une proposition, premier et dernier ; null si aucun. */
@@ -53,16 +55,6 @@ export function pending(p: Project, avis: Avis | null): { x: Proposition; range:
     const range = propositionRange(p, x);
     return range && p.words.slice(range[0], range[1] + 1).some((w) => !w.cut) ? [{ x, range }] : [];
   });
-}
-
-export const retirer = (list: { x: Proposition; range: [number, number] }[]): Op[] =>
-  list.map(({ x, range }) => ({ op: "retirer", de: range[0], a: range[1], type: x.type, raison: x.raison }));
-
-/** Durée de la vidéo montée si ces opérations étaient appliquées (s). */
-export function durationAfter(p: Project, ops: Op[]): number {
-  const q = structuredClone(p);
-  applyOps(q, ops);
-  return outputDuration(segments(q));
 }
 
 /** L'avis en cours, tel que Claude le relit dans le chat ; vide sans avis. */

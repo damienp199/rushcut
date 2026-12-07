@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseProject } from "./project";
-import { clearDone, clearNotes, notePassage, noteTime, parseRevue } from "./revue";
+import { clearDone, clearNotes, exportPassages, notePassage, noteTime, parseRevue } from "./revue";
 import { segments, toOutput } from "./timeline";
 
 // Dix mots d'une seconde (0,9 s de parole), sans blanc : seuls les mots retirés changent le montage.
@@ -22,7 +22,17 @@ describe("notes de revue", () => {
     // m6 commence à 6 s dans la vidéo brute ; dans l'export, il arrive plus tôt.
     const out = toOutput(segments(p), 6.2);
     expect(out).toBeLessThan(4);
-    expect(noteTime(p, out)).toBeCloseTo(6.2);
+    expect(noteTime(segments(p), out)).toBeCloseTo(6.2);
+  });
+
+  it("une note prise sur l'export se place par ses passages, même si le montage a été retouché depuis", () => {
+    const p = project();
+    for (const i of [2, 3, 4]) p.words[i]!.cut = true;
+    const exporte = exportPassages(p);
+    const out = toOutput(exporte, 6.2);
+    p.words[3]!.cut = false;
+    expect(noteTime(exporte, out)).toBeCloseTo(6.2);
+    expect(noteTime(segments(p), out)).not.toBeCloseTo(6.2);
   });
 
   it("le passage d'une note : les mots gardés des 3 s qui précèdent, jusqu'à 0,3 s après", () => {
@@ -57,7 +67,7 @@ describe("notes de revue", () => {
   });
 
   it("absente ou abîmée, la revue est vide", () => {
-    expect(parseRevue(undefined)).toEqual({ notes: [], publication: null, avis: null });
-    expect(parseRevue({ notes: "?" })).toEqual({ notes: [], publication: null, avis: null });
+    expect(parseRevue(undefined)).toEqual({ notes: [], publication: null, avis: null, exporte: null });
+    expect(parseRevue({ notes: "?" })).toEqual({ notes: [], publication: null, avis: null, exporte: null });
   });
 });

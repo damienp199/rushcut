@@ -34,7 +34,7 @@ ${transcript}
 Chaque mot est précédé de son numéro ; [pause P<n> Xs] est un blanc après le mot n ; [t=…s] donne le temps ; « ~mot » est de la parole retrouvée à la réécoute, « ≈(durée) » un passage inintelligible. Après coupe des blancs, la vidéo dure ${Math.round(now)} s.
 
 Monte cette vidéo selon les règles, puis donne ton avis sur ce montage. Réponds UNIQUEMENT avec un objet JSON, sans texte autour :
-{"cuts": [{"from": n, "to": n, "type": "...", "reason": "..."}], "breaks": [numéros], "emphasis": [numéros], "keepPauses": ["P…"], "hook": "...", "notes": "...", "idee": "...", "propositions": [{"de": n, "a": n, "type": "digression|exemple|superflu|répétition|reformulation|transition", "raison": "..."}]}
+{"cuts": [{"from": n, "to": n, "type": "...", "reason": "..."}], "breaks": [numéros], "emphasis": [numéros], "keepPauses": ["P…"], "hook": "...", "notes": "...", "message": "...", "idee": "...", "propositions": [{"de": n, "a": n, "type": "digression|exemple|superflu|répétition|reformulation|transition", "raison": "..."}]}
 
 - cuts : plages de mots (incluses) à retirer, avec leur type et leur raison.
 - breaks : numéros des mots APRÈS lesquels un sous-titre se termine.
@@ -42,7 +42,8 @@ Monte cette vidéo selon les règles, puis donne ton avis sur ce montage. Répon
 - keepPauses : pauses (P…) à garder.
 - hook : l'accroche.
 - notes : une ou deux phrases sur ce que tu as fait.
-- idee : l'idée centrale ; propositions : plages de mots (incluses) que tu proposes de retirer en plus, sans les mettre dans cuts.`;
+- message : ton avis, adressé à l'utilisateur (voir <avis>) ; sauts de ligne en \n.
+- idee : l'idée centrale ; propositions : les plages de mots (incluses) des coupes que le message propose, sans les mettre dans cuts.`;
 }
 
 /** Version du montage (ADR 0027) : celle du code, plus l'empreinte des règles. */

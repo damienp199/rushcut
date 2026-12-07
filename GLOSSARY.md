@@ -66,7 +66,7 @@ Les deux seuls gestes sur un passage, quelle que soit son origine.
 Montage automatique complet par Claude ; remplace ses décisions précédentes, jamais celles de l'utilisateur.
 
 **Avis** :
-L'idée centrale de la vidéo selon Claude, et les passages qu'il propose de retirer pour la servir ; rien n'est retiré avant « Appliquer ».
+Retour de Claude sur la vidéo, comme un monteur : l'idée centrale qu'il comprend et ce qu'il couperait pour la servir ; premier message de la discussion, rien n'est retiré sans demande.
 _Avoid_ : suggestion
 
 **Coupe de forme / de fond** :

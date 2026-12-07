@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { Avis } from "./avis";
 import type { Project } from "./project";
-import { fromOutput, segments } from "./timeline";
+import { fromOutput, segments, type Passage } from "./timeline";
 
 /**
  * Ce qu'on prend en revue (ADR 0025), dans rushcut/revue.json, à côté du montage sans le toucher : y écrire
@@ -35,17 +35,25 @@ export const Revue = z.object({
   publication: Publication.nullable().default(null),
   /** Posé par la passe Claude, renouvelé dans le chat (ADR 0028). */
   avis: Avis.nullable().default(null),
+  /**
+   * Passages gardés du dernier export (temps source → temps de l'export) : les notes s'y placent même après une
+   * retouche du montage. Absent = export d'avant leur enregistrement.
+   */
+  exporte: z.array(z.object({ start: z.number(), end: z.number(), outStart: z.number() })).nullable().default(null),
 });
 export type Revue = z.infer<typeof Revue>;
 
 /** Lit revue.json ; absent ou illisible, une revue vide. */
 export function parseRevue(raw: unknown): Revue {
   const r = Revue.safeParse(raw ?? {});
-  return r.success ? r.data : { notes: [], publication: null, avis: null };
+  return r.success ? r.data : Revue.parse({});
 }
 
-/** Instant de l'export → temps de la vidéo brute, par les passages gardés du montage. */
-export const noteTime = (p: Project, exportTime: number): number => fromOutput(segments(p), exportTime);
+/** Instant de l'export → temps de la vidéo brute, par les passages gardés de l'export. */
+export const noteTime = (segs: Passage[], exportTime: number): number => fromOutput(segs, exportTime);
+
+/** Passages gardés du dernier export, sous la forme rangée dans revue.json. */
+export const exportPassages = (p: Project): Passage[] => segments(p).map(({ start, end, outStart }) => ({ start, end, outStart }));
 
 /** Fenêtre du passage d'une note : on note après avoir entendu, donc surtout avant l'instant (s). */
 const BEFORE = 3;

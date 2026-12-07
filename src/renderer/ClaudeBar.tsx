@@ -1,8 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { durationAfter, pending, retirer, type Avis } from "../core/avis";
+import { Fragment, useEffect, useRef, useState } from "react";
+import type { Avis } from "../core/avis";
 import { applyOps } from "../core/operations";
 import type { Project } from "../core/project";
-import { outputDuration, segments } from "../core/timeline";
 import type { ChatTurn } from "../main/claude";
 
 const api = window.rushcut;
@@ -13,18 +12,49 @@ interface Props {
   update(fn: (p: Project) => Project): void;
   /** Texte de la note de revue ouverte (vide = simple marque), null sinon : Claude la voit sans qu'on la recopie. */
   note: string | null;
-  /** Avis de Claude (ADR 0028) : idée centrale et passages qu'il propose de retirer. */
+  /** Avis de Claude (ADR 0028) : son retour de monteur, premier message de la discussion. */
   avis: Avis | null;
   setAvis(avis: Avis): void;
-  /** Sélectionne un passage et l'écoute. */
-  select(range: [number, number]): void;
 }
 
-const quote = (p: Project, [a, b]: [number, number]) => {
-  const words = p.words.slice(a, b + 1).map((w) => w.text.trim()).filter(Boolean);
-  return words.length > 7 ? `${words.slice(0, 6).join(" ")}…` : words.join(" ");
-};
-const sameRange = (x: [number, number] | null, y: [number, number]) => !!x && x[0] === y[0] && x[1] === y[1];
+/** Texte de Claude, mis en forme simplement : paragraphes, et listes à tirets. */
+function Formatted({ text }: { text: string }) {
+  const blocks: { list: boolean; lines: string[] }[] = [];
+  for (const line of text.split("\n").map((l) => l.trim())) {
+    if (!line) {
+      blocks.push({ list: false, lines: [] });
+      continue;
+    }
+    const item = /^[-•]\s+/.test(line);
+    const last = blocks[blocks.length - 1];
+    if (last && last.list === item && last.lines.length) last.lines.push(line.replace(/^[-•]\s+/, ""));
+    else blocks.push({ list: item, lines: [line.replace(/^[-•]\s+/, "")] });
+  }
+  return (
+    <div className="flex flex-col gap-1.5">
+      {blocks
+        .filter((b) => b.lines.length)
+        .map((b, k) =>
+          b.list ? (
+            <ul key={k} className="flex list-disc flex-col gap-1 pl-4">
+              {b.lines.map((l, i) => (
+                <li key={i}>{l}</li>
+              ))}
+            </ul>
+          ) : (
+            <p key={k}>
+              {b.lines.map((l, i) => (
+                <Fragment key={i}>
+                  {i > 0 && <br />}
+                  {l}
+                </Fragment>
+              ))}
+            </p>
+          ),
+        )}
+    </div>
+  );
+}
 
 /**
  * Claude, dans la barre de commandes : un champ, et sa dernière réponse en bulle au-dessus ; les réponses
@@ -33,7 +63,7 @@ const sameRange = (x: [number, number] | null, y: [number, number]) => !!x && x[
  * l'historique. Il voit le montage en briques et la sélection,
  * et répond par des opérations (core/operations.ts) que l'app applique comme un geste : annulables avec ⌘Z.
  */
-export function ClaudeBar({ project, sel, update, note, avis, setAvis, select }: Props) {
+export function ClaudeBar({ project, sel, update, note, avis, setAvis }: Props) {
   const [history, setHistory] = useState<ChatTurn[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
@@ -47,19 +77,15 @@ export function ClaudeBar({ project, sel, update, note, avis, setAvis, select }:
     setShown(false);
   }, [project.source]);
 
-  // L'avis : ce qui reste à appliquer, la durée avant et après. Affiché d'office à l'ouverture de la vidéo.
-  const todo = useMemo(() => pending(project, avis), [project, avis]);
-  const now = useMemo(() => outputDuration(segments(project)), [project]);
-  const gains = useMemo(() => todo.map((t) => Math.max(1, Math.round(now - durationAfter(project, retirer([t]))))), [project, todo, now]);
-  // Appliquer : le passage sélectionné s'il est l'une des propositions, sinon toutes.
-  const target = useMemo(() => todo.filter((t) => sameRange(sel, t.range)), [todo, sel]);
-  const toApply = target.length ? target : todo;
-  const after = useMemo(() => durationAfter(project, retirer(toApply)), [project, toApply]);
+  // L'avis ouvre la discussion, affiché d'office une fois par vidéo ouverte.
   const opened = useRef<string | null>(null);
   useEffect(() => {
-    if (todo.length && opened.current !== project.source) (setShown(true), (opened.current = project.source));
-  }, [todo.length, project.source]);
-  const apply = () => update((p) => (applyOps(p, retirer(toApply)), p));
+    if (!avis?.message || opened.current === project.source) return;
+    opened.current = project.source;
+    setHistory((h) => (h.length ? h : [{ role: "claude", text: avis.message }]));
+    setFrom(0);
+    setShown(true);
+  }, [avis, project.source]);
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end" });
   }, [history, full]);
@@ -121,7 +147,7 @@ export function ClaudeBar({ project, sel, update, note, avis, setAvis, select }:
 
   return (
     <div ref={root} className="relative">
-      {shown && (full || replies.length > 0 || todo.length > 0) && (
+      {shown && (full || replies.length > 0) && (
         <div className="group absolute right-0 bottom-[44px] z-30 w-[380px] cursor-pointer" onClick={() => setFull((v) => !v)}>
           {/* Au survol, une petite flèche dépasse du haut : l'historique (ou le replier). */}
           {(earlier || full) && (
@@ -135,36 +161,11 @@ export function ClaudeBar({ project, sel, update, note, avis, setAvis, select }:
               </svg>
             </span>
           )}
-          {todo.length > 0 && avis && (
-            <div className="mb-1.5 w-full cursor-default rounded-xl border border-line bg-raised px-3 py-2.5 leading-[1.45] shadow-[var(--popover-shadow)]" onClick={(e) => e.stopPropagation()}>
-              <div className="mb-1.5 font-medium text-ink">{avis.idee}</div>
-              {todo.map((t, k) => (
-                <button
-                  key={`${t.x.start}`}
-                  className={`flex w-full gap-2 rounded-md px-1.5 py-1 text-left hover:bg-bar ${sameRange(sel, t.range) ? "bg-bar" : ""}`}
-                  onClick={() => select(t.range)}
-                >
-                  <span className="min-w-0 flex-1">
-                    <span className="text-ink">« {quote(project, t.range)} »</span> <span className="text-muted">{t.x.raison}</span>
-                  </span>
-                  <span className="shrink-0 text-faint tabular-nums">−{gains[k]} s</span>
-                </button>
-              ))}
-              <div className="mt-2 flex items-center justify-end gap-2.5">
-                <span className="text-muted tabular-nums">
-                  {Math.round(now)} s → {Math.round(after)} s
-                </span>
-                <button className="btn btn-primary" title={target.length ? "Ce passage" : "Toutes les propositions"} onClick={apply}>
-                  Appliquer
-                </button>
-              </div>
-            </div>
-          )}
           {full ? (
             <div className="flex max-h-[50vh] flex-col gap-2 overflow-y-auto rounded-xl border border-line bg-raised px-3 py-2.5 leading-[1.45] shadow-[var(--popover-shadow)]">
               {history.map((t, k) => (
                 <div key={k} className={`max-w-[88%] ${t.role === "user" ? "self-end rounded-lg bg-bar px-2 py-1" : "self-start"}`}>
-                  {t.text}
+                  {t.role === "claude" ? <Formatted text={t.text} /> : t.text}
                 </div>
               ))}
               <div ref={end} />
@@ -174,7 +175,7 @@ export function ClaudeBar({ project, sel, update, note, avis, setAvis, select }:
             <div className="flex max-h-[50vh] flex-col items-end gap-1.5 overflow-y-auto">
               {replies.map(({ t, k }) => (
                 <div key={k} className="w-full rounded-xl border border-line bg-raised px-3 py-2.5 leading-[1.45] shadow-[var(--popover-shadow)]">
-                  {t.text}
+                  <Formatted text={t.text} />
                 </div>
               ))}
               <div ref={end} />

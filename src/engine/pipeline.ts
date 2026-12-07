@@ -1,5 +1,5 @@
 import { existsSync, statSync } from "node:fs";
-import { clearDone, clearNotes } from "../core/revue";
+import { clearDone, clearNotes, exportPassages } from "../core/revue";
 import { outputSize } from "../core/style";
 import { autoEdit } from "./autoedit";
 import { modelPath, vadModelPath } from "./config";
@@ -44,7 +44,8 @@ export async function prepareProject(source: string, repoRoot: string): Promise<
 /**
  * projet.json enregistré → <vidéo>_final.mp4. Le texte est alors définitif : Claude prépare la publication en même
  * temps que le rendu, si elle n'existe pas encore (ADR 0025) ; un échec ne bloque pas l'export.
- * Les notes faites ont été traitées par ce montage : retirées.
+ * Les notes faites ont été traitées par ce montage : retirées. Ses passages gardés sont rangés avec la revue : les
+ * notes prises sur cet export s'y placent même si le montage est retouché ensuite.
  */
 export async function exportProject(source: string, repoRoot: string): Promise<RenderResult> {
   return runTask(source, "export", async (progress) => {
@@ -55,7 +56,7 @@ export async function exportProject(source: string, repoRoot: string): Promise<R
     const out = await render(p, repoRoot, (r) => progress(r, "Rendu"));
     const generated = await publication;
     const revue = loadRevue(source);
-    saveRevue(source, clearDone(revue.publication || !generated ? revue : { ...revue, publication: generated }));
+    saveRevue(source, { ...clearDone(revue.publication || !generated ? revue : { ...revue, publication: generated }), exporte: exportPassages(p) });
     return out;
   });
 }
