@@ -1,15 +1,14 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { NATURAL_PAUSE } from "../core/bounds";
 import { applyEdit, type EditResponse, type EditStats } from "../core/editing";
 import type { Project } from "../core/project";
 import { outputDuration, segments } from "../core/timeline";
+import { instructions } from "./instructions";
 import { run } from "./run";
 import { projectDir, saveProject, saveReference } from "./workspace";
 
 export type AutoEditResult = EditStats;
 
-/** Les règles éditoriales vivent dans regles-montage.md ; ici, seulement la transcription et le format de réponse. */
+/** Les règles éditoriales vivent dans instructions/montage.md ; ici, seulement la transcription et le format de réponse. */
 function prompt(p: Project, transcript: string, rules: string): string {
   const now = outputDuration(segments(p));
   return `Tu es monteur vidéo pour des ${p.profile === "short" ? "shorts Instagram verticaux" : "vidéos YouTube"} en français. Applique ces règles de montage :
@@ -37,7 +36,7 @@ Réponds UNIQUEMENT avec un objet JSON, sans texte autour :
 
 /** Passe de montage par Claude : coupes (forme et discours resserré), sous-titres par le sens, mots-clés, pauses, accroche. */
 export async function autoEdit(p: Project, repoRoot: string): Promise<AutoEditResult> {
-  const rules = readFileSync(join(repoRoot, "regles-montage.md"), "utf8");
+  const rules = instructions(repoRoot, "montage");
   const parts: string[] = [];
   let nextMark = 0;
   p.words.forEach((w, i) => {

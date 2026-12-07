@@ -119,6 +119,18 @@ _Avoid_ : bibliothèque, liste des vidéos
 **Revue** :
 Vue d'un export (le `_final.mp4`) d'où l'on valide ou l'on retouche.
 
+**Note** :
+Remarque prise en revue à un instant de l'export (bouton Note ou N), retrouvée au montage avec le passage qu'elle vise ; Fait la coche.
+_Avoid_ : commentaire, marqueur
+
+**Publication** :
+Titre, description et tags préparés par Claude à l'export, choisis et retouchés en revue ; copiés dans `publication.md`.
+_Avoid_ : métadonnées, légende
+
+**Instructions** :
+Consignes éditoriales données à Claude, un fichier par usage dans `instructions/`.
+_Avoid_ : prompt, règles (hors règles de montage)
+
 **À valider** :
 Vidéo dont l'export est plus récent que la dernière retouche du montage.
 

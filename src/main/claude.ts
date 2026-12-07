@@ -1,6 +1,7 @@
 import { applyOps, bricks, type Op } from "../core/operations";
 import type { Project } from "../core/project";
 import { outputDuration, segments } from "../core/timeline";
+import { instructions } from "../engine/instructions";
 import { run } from "../engine/run";
 import { projectDir } from "../engine/workspace";
 
@@ -14,8 +15,10 @@ export interface ChatAnswer {
   ops: Op[];
 }
 
-const prompt = (p: Project, sel: [number, number] | null, history: ChatTurn[], message: string) => `Tu es le monteur vidéo de Rushcut, dans un chat à côté du montage. Tu ne lis ni ne modifies aucun fichier :
-tu réponds avec des opérations que l'app applique elle-même (l'utilisateur peut les annuler).
+/** Le rôle et les règles éditoriales viennent de instructions/chat.md ; ici, le montage, la sélection et le format de réponse. */
+const prompt = (rules: string, p: Project, sel: [number, number] | null, history: ChatTurn[], message: string) => `${rules}
+
+Tu ne lis ni ne modifies aucun fichier : tu réponds avec des opérations que l'app applique elle-même (l'utilisateur peut les annuler).
 
 Le montage, en briques. n:mot = mot gardé (n = son numéro) ; n:~~mot~~(type) = retiré ; *mot* = mot clé ;
 ~mot = parole récupérée (souvent un faux départ) ; ≈ = passage inintelligible ; | = fin de sous-titre ;
@@ -34,7 +37,6 @@ Opérations possibles (numéros de mots) :
 - {"op":"frontiere","mot":n,"bord":"debut|fin","ms":décalage}  (réglage fin, rare)
 - {"op":"corriger","de":n,"a":n,"texte":"texte corrigé"}  (transcription seulement, le son ne change pas)
 - {"op":"accroche","texte":"…"}
-Retire des phrases ou propositions entières, sauf faux départ ou tic. Pour une durée demandée (« condense en 1 min 30 »), retire par ordre d'importance, le moins utile d'abord, jusqu'à l'approcher sans sacrifier le message. En cas de doute, demande plutôt que d'agir.
 
 ${history.length ? `Échange précédent :\n${history.slice(-8).map((t) => `${t.role === "user" ? "Utilisateur" : "Toi"} : ${t.text}`).join("\n")}\n` : ""}Demande : ${message}
 
@@ -47,10 +49,10 @@ export function stopClaude(): void {
 }
 
 /** Le chat : Claude voit les briques et la sélection, et répond par des opérations que l'app applique. */
-export async function askClaude(project: Project, message: string, sel: [number, number] | null, history: ChatTurn[]): Promise<ChatAnswer> {
+export async function askClaude(repoRoot: string, project: Project, message: string, sel: [number, number] | null, history: ChatTurn[]): Promise<ChatAnswer> {
   const abort = new AbortController();
   pending = abort;
-  const { stdout } = await run("claude", ["-p", prompt(project, sel, history, message), "--output-format", "json"], undefined, projectDir(project.source), abort.signal).finally(
+  const { stdout } = await run("claude", ["-p", prompt(instructions(repoRoot, "chat"), project, sel, history, message), "--output-format", "json"], undefined, projectDir(project.source), abort.signal).finally(
     () => pending === abort && (pending = null),
   );
   const answer = String((JSON.parse(stdout) as { result?: string }).result ?? "");
