@@ -7,10 +7,16 @@ Montage vidéo automatique pour vidéos face caméra : tu déposes la vidéo bru
 Prérequis : Mac Apple Silicon, [Claude Code](https://claude.com/claude-code). Copier-coller dans Claude Code :
 
 ```text
-Installe Rushcut sur ce Mac : clone https://github.com/damienp199/rushcut dans ~/Rushcut (ou fais git pull s'il y est déjà), puis lance ~/Rushcut/scripts/installer.sh et corrige ce qui échoue. S'il demande Homebrew, donne-moi la commande à lancer dans le Terminal et attends. À la fin, ouvre ~/Applications/Rushcut.app.
+Installe Rushcut sur ce Mac. Demande-moi d'abord dans quel dossier l'enregistrer, crée-y un dossier Rushcut et clone-y https://github.com/damienp199/rushcut. Lance ensuite scripts/installer.sh et corrige ce qui échoue. S'il demande Homebrew, donne-moi la commande à lancer dans le Terminal et attends. À la fin, ouvre ~/Applications/Rushcut.app.
 ```
 
-Le script installe ffmpeg, whisper.cpp, Node et pnpm (Homebrew), les dépendances, les modèles (~1,3 Go à télécharger, dont le modèle d'alignement converti en fp16) et crée `~/Applications/Rushcut.app`. Mise à jour : redonner le même prompt.
+Le script installe ffmpeg, whisper.cpp, Node et pnpm (Homebrew), les dépendances, les modèles (~1,3 Go à télécharger, dont le modèle d'alignement converti en fp16) et crée le lanceur `~/Applications/Rushcut.app`.
+
+Mise à jour, dans Claude Code :
+
+```text
+Mets à jour Rushcut : dans son dossier (celui qu'ouvre ~/Applications/Rushcut.app), fais git pull puis relance scripts/installer.sh et corrige ce qui échoue.
+```
 
 ## Utilisation
 
