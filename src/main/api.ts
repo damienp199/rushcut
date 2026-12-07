@@ -3,6 +3,7 @@ import type { ChatAnswer, ChatTurn } from "./claude";
 import type { ProjectStatus } from "../engine/pipeline";
 import type { Config } from "../engine/workspace";
 import type { Look } from "../core/project";
+import type { Revue } from "../core/revue";
 
 /** API exposée à l'interface par le preload (window.rushcut). */
 export interface RushcutApi {
@@ -31,6 +32,12 @@ export interface RushcutApi {
    * `version` : valider cet export plus ancien plutôt que le dernier ; les autres sont supprimés.
    */
   validate(source: string, done: boolean, version?: string): Promise<string>;
+  /** Notes de revue et publication du projet (rushcut/revue.json), vides s'il n'y en a pas. */
+  loadRevue(source: string): Promise<Revue>;
+  /** Enregistre la revue (et publication.md) ; ne touche pas au montage, la vidéo reste à valider. */
+  saveRevue(source: string, revue: Revue): Promise<void>;
+  /** (Re)génère la publication, comme une tâche : progression par onStatus, annulation par cancel. */
+  publish(source: string): Promise<void>;
   /** Annule la tâche en cours d'un projet. */
   cancel(source: string): Promise<void>;
   /** Assemble (ou réutilise) le montage continu ; renvoie sa clé et son URL pour l'aperçu. */

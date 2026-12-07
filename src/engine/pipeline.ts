@@ -6,7 +6,7 @@ import { modelPath, vadModelPath } from "./config";
 import { prepare } from "./prepare";
 import { generatePublication } from "./publication";
 import { render, type RenderResult } from "./render";
-import { importLock, readTask, running, runTask, type Task } from "./tasks";
+import { Busy, cancelTask, importLock, readTask, running, runTask, type Task } from "./tasks";
 import { importInbox, inboxVideos, listVideos, loadProject, loadRevue, outputFile, outputVersions, projectDir, projectFile, reopenProject, saveRevue, validateProject } from "./workspace";
 
 /**
@@ -60,13 +60,21 @@ export async function exportProject(source: string, repoRoot: string): Promise<R
   });
 }
 
-/** (Re)génère la publication, même si elle existe déjà : de nouvelles propositions après une grosse retouche. */
+/**
+ * (Re)génère la publication, même si elle existe déjà : de nouvelles propositions après une grosse retouche.
+ * Un échec ne laisse pas d'erreur sur le projet (la vidéo n'est pas en échec) : la revue propose de réessayer.
+ */
 export async function publishProject(source: string, repoRoot: string): Promise<void> {
-  await runTask(source, "publication", async (progress) => {
-    progress(0.1, "Publication par Claude");
-    const publication = await generatePublication(loadProject(source), repoRoot);
-    saveRevue(source, { ...loadRevue(source), publication });
-  });
+  try {
+    await runTask(source, "publication", async (progress) => {
+      progress(0.1, "Publication par Claude");
+      const publication = await generatePublication(loadProject(source), repoRoot);
+      saveRevue(source, { ...loadRevue(source), publication });
+    });
+  } catch (e) {
+    if (!(e instanceof Busy)) cancelTask(source);
+    throw e;
+  }
 }
 
 /**

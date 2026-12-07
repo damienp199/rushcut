@@ -8,7 +8,8 @@ import { waveform } from "../engine/waveform";
 import { status, validate, type ProjectStatus } from "../engine/pipeline";
 import { killChildren, withHomebrewPath } from "../engine/run";
 import { cancelTask } from "../engine/tasks";
-import { config, loadProject, projectDir, projectRoot, projectFile, readProject, saveProject, setConfig, workspaceDir } from "../engine/workspace";
+import { config, loadProject, loadRevue, projectDir, projectRoot, projectFile, readProject, saveProject, saveRevue, setConfig, workspaceDir } from "../engine/workspace";
+import { parseRevue, type Revue } from "../core/revue";
 import type { Look } from "../core/project";
 import { startMediaServer } from "../engine/media-server";
 import { askClaude, stopClaude, type ChatTurn } from "./claude";
@@ -134,6 +135,9 @@ ipcMain.handle("validate", (_e, source: string, done: boolean, version?: string)
   sendStatus();
   return moved;
 });
+ipcMain.handle("load-revue", (_e, source: string) => loadRevue(source));
+ipcMain.handle("save-revue", (_e, source: string, revue: Revue) => existsSync(projectRoot(source)) && saveRevue(source, parseRevue(revue)));
+ipcMain.handle("publish", (_e, source: string) => launch("publication", source));
 ipcMain.handle("cancel", (_e, source: string) => void cancelTask(source));
 ipcMain.handle("prepare", (_e, source: string) => launch("prepare", source));
 ipcMain.handle("montage", async (_e, project: Project) => {
