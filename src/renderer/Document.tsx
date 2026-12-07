@@ -87,7 +87,12 @@ export function Document({ project, cuts, time, selected, showDeleted, onSelectC
     return out;
   }, [project.words, cuts, showDeleted]);
 
-  const noteAt = useMemo(() => new Map(notes.filter((n) => n.passage).map((n) => [n.passage![0], n])), [notes]);
+  // Notes par premier mot de leur passage : deux notes rapprochées peuvent commencer au même mot.
+  const noteAt = useMemo(() => {
+    const m = new Map<number, ShownNote[]>();
+    for (const n of notes) if (n.passage) m.set(n.passage[0], [...(m.get(n.passage[0]) ?? []), n]);
+    return m;
+  }, [notes]);
   const marked = (i: number) => notes.some((n) => !n.done && n.passage && i >= n.passage[0] && i <= n.passage[1]);
 
   // Mot en cours de lecture ; en mode original, les mots retirés sont lus aussi.
@@ -152,14 +157,14 @@ export function Document({ project, cuts, time, selected, showDeleted, onSelectC
             ? `line-through ${it.cut.by === "claude" ? "text-info" : "text-muted"} ${selected === it.cut.key ? "bg-accent-soft" : ""}`
             : "";
           const label = w.recovered && !w.text.trim() ? `≈ ${secs(w.end - w.start)}` : w.text.trim();
-          const note = noteAt.get(i);
+          const starting = noteAt.get(i) ?? [];
           return (
             <Fragment key={`t${i}`}>
-              {note && (
-                <>
+              {starting.map((note) => (
+                <Fragment key={note.id}>
                   <NoteBadge note={note} current={currentNote === note.id} onOpen={() => onOpenNote(note)} />{" "}
-                </>
-              )}
+                </Fragment>
+              ))}
               <span
                 ref={i === activeWord ? activeRef : undefined}
                 onMouseDown={(e) => {

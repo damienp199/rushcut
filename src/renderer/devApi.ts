@@ -6,6 +6,7 @@ import type { RushcutApi } from "../main/api";
 import type { ProjectStatus } from "../engine/pipeline";
 import { parseProject, type Look, type Project } from "../core/project";
 import type { Publication, Revue } from "../core/revue";
+import type { TaskKind } from "../engine/tasks";
 import { FPS } from "../core/style";
 import { montageKey, segments } from "../core/timeline";
 
@@ -17,7 +18,7 @@ if (!("rushcut" in window)) {
   let projects: ProjectStatus[] = [];
   const listeners = new Set<(s: ProjectStatus[]) => void>();
   const emit = () => listeners.forEach((cb) => cb(projects));
-  const task = (tache: "preparation" | "export" | "publication", progression: number) => ({ tache, progression, etape: "", pid: 0, debut: "" });
+  const task = (tache: TaskKind, progression: number) => ({ tache, progression, etape: "", pid: 0, debut: "" });
   // Revue simulée du projet d'exemple : trois notes (temps de la vidéo brute) et une publication.
   const samplePublication = (hook: string): Publication => ({
     titles: [hook, "Arrête de réfléchir, commence", "Le piège de la sur-réflexion"],

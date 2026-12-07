@@ -61,7 +61,7 @@ export function ReviewNotes({
           />
         </div>
       )}
-      {notes.length > 0 ? (
+      {notes.length > 0 && (
         <div className="flex flex-col gap-1">
           {notes.map((n) => (
             <div key={n.id} className={`group flex cursor-pointer items-start gap-2 rounded-md px-2 py-1.5 hover:bg-hover ${active === n.id ? "bg-hover" : ""}`} onClick={() => onGoto(n)}>
@@ -78,8 +78,6 @@ export function ReviewNotes({
             </div>
           ))}
         </div>
-      ) : (
-        !draft && <span className="text-faint">N pendant la lecture</span>
       )}
     </aside>
   );

@@ -293,8 +293,8 @@ export function Editor({ initial, nav, status, onReview }: Props) {
 
   // --- Notes de revue (rushcut/revue.json, hors de l'historique ⌘Z) ---
   // En temps de la vidéo brute : elles restent à leur place quand on retire ou remet des mots ; le passage se
-  // recalcule sur les mots gardés. Relues après un export (les notes faites en disparaissent).
-  const [revue, updateRevue] = useRevue(project.source, status.final?.date);
+  // recalcule sur les mots gardés. Relues à la fin d'un export (les notes faites en disparaissent).
+  const [revue, updateRevue] = useRevue(project.source, `${status.task?.tache ?? ""}${status.final?.date ?? ""}`);
   const notes = useMemo<ShownNote[]>(
     () =>
       [...(revue?.notes ?? [])]
@@ -319,7 +319,7 @@ export function Editor({ initial, nav, status, onReview }: Props) {
   const doneNote = (x: ShownNote, done: boolean) => {
     updateRevue((r) => ({ ...r, notes: r.notes.map((n) => (n.id === x.id ? { ...n, done } : n)) }));
     if (!done) return;
-    const next = notes.find((n) => n.n > x.n && !n.done) ?? notes.find((n) => n.n < x.n && !n.done);
+    const next = notes.find((n) => n.n > x.n && !n.done);
     if (next) openNote(next);
     else setCurrentNote(null);
   };
@@ -374,7 +374,7 @@ export function Editor({ initial, nav, status, onReview }: Props) {
               <path d="m15 14 5-5-5-5" /><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13" />
             </svg>
           </button>
-          {status.final && !status.task && (
+          {status.final && (!status.task || status.task.tache === "publication") && (
             <button className="btn btn-icon ml-1" aria-label="Revoir le dernier export" title="Revoir le dernier export" onClick={onReview}>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <rect x="2" y="4" width="20" height="16" rx="3" />

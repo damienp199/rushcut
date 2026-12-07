@@ -7,9 +7,10 @@ const SAVE_DELAY = 400;
 
 /**
  * Notes et publication d'un projet (rushcut/revue.json, ADR 0025), enregistrées aussitôt modifiées (léger délai),
- * et au plus tard quand l'écran se ferme. `reload` change : on relit le disque (publication regénérée).
+ * et au plus tard quand l'écran ou la fenêtre se ferme. `reload` change (fin d'une tâche qui a écrit la revue :
+ * export, publication) : le disque fait foi, on le relit sans y réécrire l'état d'avant.
  */
-export function useRevue(source: string, reload?: unknown): [Revue | null, (f: (r: Revue) => Revue) => void] {
+export function useRevue(source: string, reload: string): [Revue | null, (f: (r: Revue) => Revue) => void] {
   const [revue, setRevue] = useState<Revue | null>(null);
   const pending = useRef<{ source: string; revue: Revue } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -20,14 +21,22 @@ export function useRevue(source: string, reload?: unknown): [Revue | null, (f: (
   }, []);
 
   useEffect(() => {
+    window.addEventListener("beforeunload", flush);
+    return () => {
+      window.removeEventListener("beforeunload", flush);
+      flush();
+    };
+  }, [source, flush]);
+
+  useEffect(() => {
     let live = true;
-    flush();
+    clearTimeout(timer.current);
+    pending.current = null;
     api.loadRevue(source).then((r) => live && setRevue(r));
     return () => {
       live = false;
-      flush();
     };
-  }, [source, reload, flush]);
+  }, [source, reload]);
 
   const update = useCallback(
     (f: (r: Revue) => Revue) =>

@@ -51,7 +51,7 @@ export function Review({ status, onValidate, onRetouch }: { status: ProjectStatu
   const segs = useMemo(() => (project ? segments(project) : []), [project]);
   // Publication regénérée (tâche) : on relit la revue quand elle se termine.
   const generating = status.task?.tache === "publication" && !status.task.erreur;
-  const [revue, update] = useRevue(status.source, generating);
+  const [revue, update] = useRevue(status.source, `${status.task?.tache ?? ""}${status.final?.date ?? ""}`);
   const notes = useMemo(() => [...(revue?.notes ?? [])].sort((a, b) => a.at - b.at), [revue]);
   const outTime = (n: Note) => toOutput(segs, n.at);
   // Le dernier export correspond au montage tant que la vidéo est à valider ; sur un autre, on ne note pas.
