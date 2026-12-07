@@ -1,11 +1,12 @@
 import { existsSync, statSync } from "node:fs";
+import { clearDone, clearNotes } from "../core/revue";
 import { outputSize } from "../core/style";
 import { autoEdit } from "./autoedit";
 import { modelPath, vadModelPath } from "./config";
 import { prepare } from "./prepare";
 import { render, type RenderResult } from "./render";
 import { importLock, readTask, running, runTask, type Task } from "./tasks";
-import { importInbox, inboxVideos, listVideos, loadProject, outputFile, outputVersions, projectDir, projectFile, reopenProject, validateProject } from "./workspace";
+import { importInbox, inboxVideos, listVideos, loadProject, loadRevue, outputFile, outputVersions, projectDir, projectFile, reopenProject, saveRevue, validateProject } from "./workspace";
 
 /**
  * Les actions du pipeline, telles que l'app et la ligne de commande les lancent (ADR 0018) : chacune tourne
@@ -39,9 +40,14 @@ export async function prepareProject(source: string, repoRoot: string): Promise<
   });
 }
 
-/** projet.json enregistré → <vidéo>_final.mp4. */
+/** projet.json enregistré → <vidéo>_final.mp4. Les notes faites ont été traitées par ce montage : retirées. */
 export async function exportProject(source: string, repoRoot: string): Promise<RenderResult> {
-  return runTask(source, "export", (progress) => render(loadProject(source), repoRoot, (r) => progress(r, "Rendu")));
+  return runTask(source, "export", async (progress) => {
+    const out = await render(loadProject(source), repoRoot, (r) => progress(r, "Rendu"));
+    const revue = loadRevue(source);
+    if (revue.notes.some((n) => n.done)) saveRevue(source, clearDone(revue));
+    return out;
+  });
 }
 
 /**
@@ -142,5 +148,10 @@ export function status(): ProjectStatus[] {
  */
 export function validate(source: string, done = true, version?: string): string {
   if (running(readTask(source))) throw new Error("Une tâche tourne sur ce projet");
-  return done ? validateProject(source, version) : reopenProject(source);
+  if (!done) return reopenProject(source);
+  const moved = validateProject(source, version);
+  // La vidéo terminée ne garde pas de note ; sa publication part avec elle.
+  const revue = loadRevue(moved);
+  if (revue.notes.length) saveRevue(moved, clearNotes(revue));
+  return moved;
 }

@@ -3,6 +3,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameS
 import { homedir } from "node:os";
 import { basename, dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
 import { Look, parseProject, type Project } from "../core/project";
+import { parseRevue, type Revue } from "../core/revue";
 
 const VIDEO_EXT = new Set([".mp4", ".mov", ".m4v", ".mkv", ".webm"]);
 const FINAL = "_final";
@@ -231,4 +232,17 @@ export function saveReference(project: Project): void {
 export function loadReference(source: string): Reference | null {
   const f = referenceFile(source);
   return existsSync(f) ? (JSON.parse(readFileSync(f, "utf8")) as Reference) : null;
+}
+
+/** Notes de revue et publication (ADR 0025) : à côté de projet.json, sans jamais le toucher. */
+export const revueFile = (source: string) => join(projectDir(source), "revue.json");
+
+export function loadRevue(source: string): Revue {
+  const f = revueFile(source);
+  return parseRevue(existsSync(f) ? JSON.parse(readFileSync(f, "utf8")) : undefined);
+}
+
+export function saveRevue(source: string, revue: Revue): void {
+  mkdirSync(projectDir(source), { recursive: true });
+  writeFileSync(revueFile(source), JSON.stringify(revue, null, 2) + "\n");
 }
