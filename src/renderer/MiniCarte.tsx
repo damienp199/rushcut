@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { Cut } from "../core/cutlist";
+import type { ShownNote } from "./EditorNotes";
 import { clampView, MIN_SPAN, type View } from "../core/view";
 
 const api = window.rushcut;
@@ -30,13 +31,17 @@ interface Props {
   onView(v: View): void;
   /** Mots sélectionnés (temps source), en fond d'accent comme sur la forme d'onde. */
   selection: { start: number; end: number } | null;
+  /** Notes de revue : une épingle numérotée à leur instant ; un clic ouvre la note. */
+  notes: ShownNote[];
+  currentNote: string | null;
+  onOpenNote(n: ShownNote): void;
 }
 
 /**
  * Toute la vidéo brute : forme d'onde, passages retirés (cliquables), la sélection en fond d'accent et, encadrée, la portion montrée
  * par le cadrage. On glisse le cadre pour défiler, ses bords pour zoomer ; un clic ailleurs y centre le cadre.
  */
-export function MiniCarte({ source, duration, cuts, time, selected, onSelect, view, onView, selection }: Props) {
+export function MiniCarte({ source, duration, cuts, time, selected, onSelect, view, onView, selection, notes, currentNote, onOpenNote }: Props) {
   const [box, width] = useWidth<HTMLDivElement>();
   const bars = Math.max(1, Math.floor(width / 2));
   const [peaks, setPeaks] = useState<number[]>([]);
@@ -118,6 +123,19 @@ export function MiniCarte({ source, duration, cuts, time, selected, onSelect, vi
       <div data-part="l" className="absolute top-0 bottom-0 z-10 w-2 -translate-x-1/2 cursor-ew-resize" style={{ left: pct(view.from) }} />
       <div data-part="r" className="absolute top-0 bottom-0 z-10 w-2 -translate-x-1/2 cursor-ew-resize" style={{ left: pct(view.to) }} />
       <div className="pointer-events-none absolute top-0 bottom-0 z-10 w-[2px] bg-ink" style={{ left: pct(time) }} />
+      {notes.map((x) => (
+        <button
+          key={x.id}
+          data-cut
+          className={`absolute top-1/2 z-20 flex h-4 min-w-4 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full px-1 text-[10px] leading-none font-semibold ${x.done ? "bg-faint text-bg" : "bg-accent text-on-accent"} ${currentNote === x.id ? "ring-2 ring-accent/40" : ""}`}
+          style={{ left: pct(x.at) }}
+          aria-label={`Note ${x.n}`}
+          title={x.text || undefined}
+          onClick={() => onOpenNote(x)}
+        >
+          {x.n}
+        </button>
+      ))}
     </div>
   );
 }

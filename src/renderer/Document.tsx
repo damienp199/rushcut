@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import type { Cut } from "../core/cutlist";
 import type { Project } from "../core/project";
+import { NoteBadge, type ShownNote } from "./EditorNotes";
 
 interface Props {
   project: Project;
@@ -23,6 +24,10 @@ interface Props {
   onCorrect(text: string | null): void;
   /** Clic sur une fin de sous-titre « | » : la retirer. */
   onRemoveBreak(i: number): void;
+  /** Notes de revue : numéro au début de leur passage, passage souligné tant qu'elles ne sont pas faites. */
+  notes: ShownNote[];
+  currentNote: string | null;
+  onOpenNote(n: ShownNote): void;
 }
 
 const KIND_LABEL: Record<string, string> = {
@@ -40,7 +45,7 @@ export const secs = (v: number) => `${v.toFixed(v < 10 ? 2 : 1).replace(".", ","
  * Mots : glisser = sélectionner et boucler (la bande du bas et la colonne de droite l'éditent) ; clic = aller au
  * mot ; Maj+clic = étendre la sélection.
  */
-export function Document({ project, cuts, time, selected, showDeleted, onSelectCut, sel, onSel, seek, onEdit, onRemoveBreak, editing, onCorrect, onHook }: Props) {
+export function Document({ project, cuts, time, selected, showDeleted, onSelectCut, sel, onSel, seek, onEdit, onRemoveBreak, editing, onCorrect, onHook, notes, currentNote, onOpenNote }: Props) {
   // Sélection au glissé : ancre au mousedown, extension au survol tant que le bouton est enfoncé.
   const drag = useRef<{ anchor: number; last: number } | null>(null);
   useEffect(() => {
@@ -81,6 +86,9 @@ export function Document({ project, cuts, time, selected, showDeleted, onSelectC
     }
     return out;
   }, [project.words, cuts, showDeleted]);
+
+  const noteAt = useMemo(() => new Map(notes.filter((n) => n.passage).map((n) => [n.passage![0], n])), [notes]);
+  const marked = (i: number) => notes.some((n) => !n.done && n.passage && i >= n.passage[0] && i <= n.passage[1]);
 
   // Mot en cours de lecture ; en mode original, les mots retirés sont lus aussi.
   const activeWord = project.words.findIndex((w) => (showDeleted || !w.cut) && time >= w.start && time < w.end);
@@ -144,8 +152,14 @@ export function Document({ project, cuts, time, selected, showDeleted, onSelectC
             ? `line-through ${it.cut.by === "claude" ? "text-info" : "text-muted"} ${selected === it.cut.key ? "bg-accent-soft" : ""}`
             : "";
           const label = w.recovered && !w.text.trim() ? `≈ ${secs(w.end - w.start)}` : w.text.trim();
+          const note = noteAt.get(i);
           return (
             <Fragment key={`t${i}`}>
+              {note && (
+                <>
+                  <NoteBadge note={note} current={currentNote === note.id} onOpen={() => onOpenNote(note)} />{" "}
+                </>
+              )}
               <span
                 ref={i === activeWord ? activeRef : undefined}
                 onMouseDown={(e) => {
@@ -170,6 +184,8 @@ export function Document({ project, cuts, time, selected, showDeleted, onSelectC
                 data-word={i}
                 title={it.cut?.reason || undefined}
                 className={`cursor-text rounded-[2px] ${cutCls} ${w.emphasis && !w.cut ? "font-bold text-success" : ""} ${w.recovered ? "italic text-recovered underline decoration-dotted" : ""} ${
+                  !w.cut && marked(i) ? "underline decoration-accent decoration-dotted decoration-2 underline-offset-[5px]" : ""
+                } ${
                   inSel ? "" : i === activeWord ? "bg-highlight" : "hover:bg-hover"
                 }`}
               >

@@ -3,18 +3,21 @@ import { keepPause, keptBounds } from "../core/bounds";
 import { cutList, type Cut } from "../core/cutlist";
 import { correctText } from "../core/editing";
 import type { Project } from "../core/project";
+import { notePassage } from "../core/revue";
 import { FPS, outputSize } from "../core/style";
 import { montageKey, originalSegments, outputDuration, segments, toOutput } from "../core/timeline";
 import type { ProjectStatus } from "../engine/pipeline";
 import type { View } from "../core/view";
 import { Cadrage, frontierCursors, resetFrontiers } from "./Cadrage";
 import { Document } from "./Document";
+import { EditorNotes, type ShownNote } from "./EditorNotes";
 import { ClaudeBar } from "./ClaudeBar";
 import { CommandBar } from "./CommandBar";
 import { MiniCarte } from "./MiniCarte";
 import { ExportButton } from "./Panels";
 import { Preview, type PreviewHandle } from "./Preview";
 import { TextToolbar } from "./TextToolbar";
+import { useRevue } from "./useRevue";
 
 const api = window.rushcut;
 const fmt = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
@@ -236,12 +239,14 @@ export function Editor({ initial, nav, status, onReview }: Props) {
   };
   listenRef.current = listen;
   const selectCut = (k: string) => {
+    setCurrentNote(null);
     setSelected(k);
     const c = cuts.find((x) => x.key === k);
     setSel(c?.words ?? null);
     if (c) preview.current?.seek(Math.max(0, c.start - 1));
   };
   const selectWords = (s: [number, number] | null) => {
+    setCurrentNote(null);
     setSel(s);
     setSelected(null);
   };
@@ -286,6 +291,44 @@ export function Editor({ initial, nav, status, onReview }: Props) {
   removeRef.current = remove;
   keysRef.current = { toggleEmphasis, toggleBreak };
 
+  // --- Notes de revue (rushcut/revue.json, hors de l'historique ⌘Z) ---
+  // En temps de la vidéo brute : elles restent à leur place quand on retire ou remet des mots ; le passage se
+  // recalcule sur les mots gardés. Relues après un export (les notes faites en disparaissent).
+  const [revue, updateRevue] = useRevue(project.source, status.final?.date);
+  const notes = useMemo<ShownNote[]>(
+    () =>
+      [...(revue?.notes ?? [])]
+        .sort((a, b) => a.at - b.at)
+        .map((x, k) => ({ id: x.id, n: k + 1, text: x.text, done: x.done, at: x.at, out: toOutput(segs, x.at), passage: notePassage(project, x.at) })),
+    [revue, project, segs],
+  );
+  const notesLeft = notes.filter((x) => !x.done).length;
+  const [currentNote, setCurrentNote] = useState<string | null>(null);
+  const [claudeDraft, setClaudeDraft] = useState<{ text: string; key: number } | null>(null);
+  // Ouvrir une note : son passage devient la sélection (la boucle s'en déduit, ADR 0022), et on l'écoute.
+  const openNote = (x: ShownNote) => {
+    setCurrentNote(x.id);
+    setSelected(null);
+    setSel(x.passage);
+    follow.current = true;
+    preview.current?.seek(x.passage ? project.words[x.passage[0]]!.start : x.at);
+    if (!preview.current?.playing()) preview.current?.toggle();
+    document.querySelector(`[data-note="${x.n}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" });
+  };
+  // Fait : cochée, puis la suivante qui reste s'ouvre.
+  const doneNote = (x: ShownNote, done: boolean) => {
+    updateRevue((r) => ({ ...r, notes: r.notes.map((n) => (n.id === x.id ? { ...n, done } : n)) }));
+    if (!done) return;
+    const next = notes.find((n) => n.n > x.n && !n.done) ?? notes.find((n) => n.n < x.n && !n.done);
+    if (next) openNote(next);
+    else setCurrentNote(null);
+  };
+  const askNote = (x: ShownNote) => {
+    openNote(x);
+    setClaudeDraft({ text: x.text, key: Date.now() });
+  };
+  const notesWidth = notes.length > 0 ? 300 : 0;
+
 
   // Aperçu au plus grand dans la zone au-dessus de la forme d'onde (pleine largeur).
   const out = outputSize(project);
@@ -305,17 +348,21 @@ export function Editor({ initial, nav, status, onReview }: Props) {
   const TEXT_MIN = 420;
   const videoWidth = Math.max(
     160,
-    Math.min(((box.h - PAD) * out.width) / out.height, box.w * (wide ? 0.55 : 0.4) - PAD, box.w - TEXT_MIN - PAD),
+    Math.min(((box.h - PAD) * out.width) / out.height, box.w * (wide ? 0.55 : 0.4) - PAD, box.w - TEXT_MIN - PAD - notesWidth),
   );
 
   const total = outputDuration(segs);
   const removed = project.duration - total;
 
+
   return (
     <div className="flex h-full flex-col">
       {/* En-tête */}
       <header className="drag flex h-11 shrink-0 items-center gap-3 border-b border-line bg-bar pr-3 pl-[76px]">
-        <div className="flex min-w-0 flex-1 items-center">{nav}</div>
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          {nav}
+          {notes.length > 0 && <span className={`badge no-drag shrink-0 ${notesLeft ? "badge-accent" : ""}`}>{notesLeft ? `${notesLeft} note${notesLeft > 1 ? "s" : ""}` : "Notes traitées"}</span>}
+        </div>
         <div className="flex flex-1 items-center justify-end gap-1">
           <button className="btn btn-icon" aria-label="Annuler (⌘Z)" title="Annuler (⌘Z)" onClick={undo}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -372,8 +419,12 @@ export function Editor({ initial, nav, status, onReview }: Props) {
               }}
               onRemoveBreak={(i) => update((p) => ((p.words[i]!.breakAfter = false), p))}
               onHook={(hook) => update((p) => ({ ...p, hook }))}
+              notes={notes}
+              currentNote={currentNote}
+              onOpenNote={openNote}
             />
           </div>
+          {notes.length > 0 && <EditorNotes notes={notes} current={currentNote} onOpen={openNote} onDone={doneNote} onAsk={askNote} />}
         </div>
         <Cadrage
           project={project}
@@ -385,7 +436,7 @@ export function Editor({ initial, nav, status, onReview }: Props) {
           view={view}
           onView={setView}
           follow={follow}
-          map={<MiniCarte source={project.source} duration={project.duration} cuts={cuts} time={time} selected={selected} onSelect={selectCut} view={view} onView={(v) => ((follow.current = false), setView(v))} selection={selRange} />}
+          map={<MiniCarte source={project.source} duration={project.duration} cuts={cuts} time={time} selected={selected} onSelect={selectCut} view={view} onView={(v) => ((follow.current = false), setView(v))} selection={selRange} notes={notes} currentNote={currentNote} onOpenNote={openNote} />}
         />
       </div>
 
@@ -419,7 +470,7 @@ export function Editor({ initial, nav, status, onReview }: Props) {
         }
         canResetFrontiers={frontiers.length > 0}
         onResetFrontiers={() => update((p) => resetFrontiers(p, frontiers))}
-        claude={<ClaudeBar project={project} sel={sel} update={update} />}
+        claude={<ClaudeBar project={project} sel={sel} update={update} draft={claudeDraft} />}
       />
     </div>
   );
