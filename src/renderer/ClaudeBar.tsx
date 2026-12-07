@@ -9,8 +9,8 @@ interface Props {
   project: Project;
   sel: [number, number] | null;
   update(fn: (p: Project) => Project): void;
-  /** Brouillon posé dans le champ (une note de revue), sans l'envoyer ; `key` change à chaque nouveau brouillon. */
-  draft?: { text: string; key: number } | null;
+  /** Texte de la note de revue ouverte (vide = simple marque), null sinon : Claude la voit sans qu'on la recopie. */
+  note: string | null;
 }
 
 /**
@@ -20,16 +20,10 @@ interface Props {
  * l'historique. Il voit le montage en briques et la sélection,
  * et répond par des opérations (core/operations.ts) que l'app applique comme un geste : annulables avec ⌘Z.
  */
-export function ClaudeBar({ project, sel, update, draft }: Props) {
+export function ClaudeBar({ project, sel, update, note }: Props) {
   const [history, setHistory] = useState<ChatTurn[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
-  const field = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (!draft || busy) return;
-    setInput(draft.text);
-    field.current?.focus();
-  }, [draft?.key]);
   const [shown, setShown] = useState(false);
   const [full, setFull] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -74,7 +68,7 @@ export function ClaudeBar({ project, sel, update, draft }: Props) {
     setHistory((h) => [...h, { role: "user", text }]);
     setBusy(true);
     try {
-      const { reply, ops } = await api.askClaude(project, text, sel, history);
+      const { reply, ops } = await api.askClaude(project, text, sel, note, history);
       if (id !== request.current) return;
       if (ops.length) update((p) => (applyOps(p, ops), p));
       setHistory((h) => [...h, { role: "claude", text: reply || "C'est fait." }]);
@@ -140,7 +134,6 @@ export function ClaudeBar({ project, sel, update, draft }: Props) {
         aria-busy={busy}
       >
         <input
-          ref={field}
           className={`bare min-w-0 flex-1 bg-transparent font-[inherit] text-ink placeholder:text-faint ${busy ? "cursor-default" : ""}`}
           placeholder={busy ? "" : "Demander à Claude"}
           aria-label="Message à Claude"

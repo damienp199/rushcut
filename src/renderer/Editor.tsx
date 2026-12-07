@@ -304,7 +304,6 @@ export function Editor({ initial, nav, status, onReview }: Props) {
   );
   const notesLeft = notes.filter((x) => !x.done).length;
   const [currentNote, setCurrentNote] = useState<string | null>(null);
-  const [claudeDraft, setClaudeDraft] = useState<{ text: string; key: number } | null>(null);
   // Ouvrir une note : son passage devient la sélection (la boucle s'en déduit, ADR 0022), et on l'écoute.
   const openNote = (x: ShownNote) => {
     setCurrentNote(x.id);
@@ -322,10 +321,6 @@ export function Editor({ initial, nav, status, onReview }: Props) {
     const next = notes.find((n) => n.n > x.n && !n.done);
     if (next) openNote(next);
     else setCurrentNote(null);
-  };
-  const askNote = (x: ShownNote) => {
-    openNote(x);
-    setClaudeDraft({ text: x.text, key: Date.now() });
   };
   const notesWidth = notes.length > 0 ? 300 : 0;
 
@@ -424,7 +419,7 @@ export function Editor({ initial, nav, status, onReview }: Props) {
               onOpenNote={openNote}
             />
           </div>
-          {notes.length > 0 && <EditorNotes notes={notes} current={currentNote} onOpen={openNote} onDone={doneNote} onAsk={askNote} />}
+          {notes.length > 0 && <EditorNotes notes={notes} current={currentNote} onOpen={openNote} onDone={doneNote} />}
         </div>
         <Cadrage
           project={project}
@@ -470,7 +465,7 @@ export function Editor({ initial, nav, status, onReview }: Props) {
         }
         canResetFrontiers={frontiers.length > 0}
         onResetFrontiers={() => update((p) => resetFrontiers(p, frontiers))}
-        claude={<ClaudeBar project={project} sel={sel} update={update} draft={claudeDraft} />}
+        claude={<ClaudeBar project={project} sel={sel} update={update} note={notes.find((x) => x.id === currentNote)?.text ?? null} />}
       />
     </div>
   );

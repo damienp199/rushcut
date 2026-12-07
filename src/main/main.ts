@@ -146,7 +146,9 @@ ipcMain.handle("montage", async (_e, project: Project) => {
 });
 ipcMain.handle("reveal", (_e, path: string) => shell.showItemInFolder(path));
 ipcMain.handle("open-workspace", () => shell.openPath(workspaceDir()));
-ipcMain.handle("ask-claude", (_e, project: Project, message: string, sel: [number, number] | null, history: ChatTurn[]) => askClaude(repoRoot, project, message, sel, history));
+ipcMain.handle("ask-claude", (_e, project: Project, message: string, sel: [number, number] | null, note: string | null, history: ChatTurn[]) =>
+  askClaude(repoRoot, project, message, sel, note, history),
+);
 ipcMain.handle("stop-claude", () => stopClaude());
 
 app.whenReady().then(() => {

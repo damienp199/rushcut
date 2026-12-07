@@ -44,8 +44,8 @@ export interface RushcutApi {
   montage(project: Project): Promise<{ key: string; url: string }>;
   reveal(path: string): Promise<void>;
   openWorkspace(): Promise<void>;
-  /** Chat : Claude voit les briques et la sélection, et renvoie des opérations à appliquer. */
-  askClaude(project: Project, message: string, sel: [number, number] | null, history: ChatTurn[]): Promise<ChatAnswer>;
+  /** Chat : Claude voit les briques, la sélection et la note de revue ouverte, et renvoie des opérations à appliquer. */
+  askClaude(project: Project, message: string, sel: [number, number] | null, note: string | null, history: ChatTurn[]): Promise<ChatAnswer>;
   /** Interrompt la demande à Claude en cours. */
   stopClaude(): Promise<void>;
   /** Ouvrir une vidéo (clic sur la notification de fin d'export). */

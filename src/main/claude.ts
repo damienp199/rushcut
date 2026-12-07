@@ -15,8 +15,11 @@ export interface ChatAnswer {
   ops: Op[];
 }
 
-/** Le rôle et les règles éditoriales viennent de instructions/chat.md ; ici, le montage, la sélection et le format de réponse. */
-const prompt = (rules: string, p: Project, sel: [number, number] | null, history: ChatTurn[], message: string) => `${rules}
+/**
+ * Le rôle et les règles éditoriales viennent de instructions/chat.md ; ici, le montage, la sélection, la note de
+ * revue ouverte (son texte ; vide = simple marque) et le format de réponse.
+ */
+const prompt = (rules: string, p: Project, sel: [number, number] | null, note: string | null, history: ChatTurn[], message: string) => `${rules}
 
 Tu ne lis ni ne modifies aucun fichier : tu réponds avec des opérations que l'app applique elle-même (l'utilisateur peut les annuler).
 
@@ -27,7 +30,7 @@ ${bricks(p, sel)}
 
 Vidéo montée : ${Math.round(outputDuration(segments(p)))} s. Accroche : « ${p.hook} ».
 ${sel ? `Sélection : mots ${sel[0]} à ${sel[1]}. Quand la demande dit « ça », « ce passage », « ici », c'est la sélection.` : "Aucune sélection : la demande porte sur toute la vidéo."}
-
+${note === null ? "" : `Note prise en revue sur ce passage (ouverte, la sélection est son passage) : ${note.trim() ? `« ${note.trim()} »` : "sans texte, quelque chose y cloche"}.\n`}
 Opérations possibles (numéros de mots) :
 - {"op":"retirer","de":n,"a":n,"type":"faux-départ|tic|prise ratée|répétition|reformulation|transition|digression|exemple|superflu","raison":"courte"}
 - {"op":"remettre","de":n,"a":n}
@@ -49,10 +52,17 @@ export function stopClaude(): void {
 }
 
 /** Le chat : Claude voit les briques et la sélection, et répond par des opérations que l'app applique. */
-export async function askClaude(repoRoot: string, project: Project, message: string, sel: [number, number] | null, history: ChatTurn[]): Promise<ChatAnswer> {
+export async function askClaude(
+  repoRoot: string,
+  project: Project,
+  message: string,
+  sel: [number, number] | null,
+  note: string | null,
+  history: ChatTurn[],
+): Promise<ChatAnswer> {
   const abort = new AbortController();
   pending = abort;
-  const { stdout } = await run("claude", ["-p", prompt(instructions(repoRoot, "chat"), project, sel, history, message), "--output-format", "json"], undefined, projectDir(project.source), abort.signal).finally(
+  const { stdout } = await run("claude", ["-p", prompt(instructions(repoRoot, "chat"), project, sel, note, history, message), "--output-format", "json"], undefined, projectDir(project.source), abort.signal).finally(
     () => pending === abort && (pending = null),
   );
   const answer = String((JSON.parse(stdout) as { result?: string }).result ?? "");

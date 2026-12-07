@@ -30,7 +30,7 @@ const api: RushcutApi = {
   montage: (project) => ipcRenderer.invoke("montage", project),
   reveal: (path) => ipcRenderer.invoke("reveal", path),
   openWorkspace: () => ipcRenderer.invoke("open-workspace"),
-  askClaude: (project, message, sel, history) => ipcRenderer.invoke("ask-claude", project, message, sel, history),
+  askClaude: (project, message, sel, note, history) => ipcRenderer.invoke("ask-claude", project, message, sel, note, history),
   stopClaude: () => ipcRenderer.invoke("stop-claude"),
   onProjectChanged: listen("project-changed"),
   onOpenVideo: listen("open-video"),

@@ -18,11 +18,6 @@ const Check = () => (
     <path d="M20 6 9 17l-5-5" />
   </svg>
 );
-const Spark = () => (
-  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6" />
-  </svg>
-);
 
 /** Pastille numérotée d'une note : dans le texte et dans la liste ; un clic ouvre la note. */
 export function NoteBadge({ note, current, onOpen, className = "" }: { note: ShownNote; current: boolean; onOpen(): void; className?: string }) {
@@ -42,20 +37,18 @@ export function NoteBadge({ note, current, onOpen, className = "" }: { note: Sho
 
 /**
  * Colonne Notes du montage, à droite du texte : les notes prises en revue. La note ouverte montre Fait (ou
- * Rouvrir) et, si elle a un texte, de quoi la confier à Claude.
+ * Rouvrir) ; Claude la voit d'office quand on lui écrit.
  */
 export function EditorNotes({
   notes,
   current,
   onOpen,
   onDone,
-  onAsk,
 }: {
   notes: ShownNote[];
   current: string | null;
   onOpen(n: ShownNote): void;
   onDone(n: ShownNote, done: boolean): void;
-  onAsk(n: ShownNote): void;
 }) {
   const left = notes.filter((n) => !n.done).length;
   return (
@@ -74,12 +67,7 @@ export function EditorNotes({
             <span className="text-xs leading-5 text-faint tabular-nums">{fmt(x.out)}</span>
           </div>
           {current === x.id && (
-            <div className="flex justify-end gap-1">
-              {x.text && !x.done && (
-                <button className="btn btn-icon h-7 w-7" aria-label="Demander à Claude" title="Demander à Claude" onClick={(e) => (e.stopPropagation(), onAsk(x))}>
-                  <Spark />
-                </button>
-              )}
+            <div className="flex justify-end">
               <button className={`btn h-7 gap-1 py-0 ${x.done ? "" : "btn-primary"}`} onClick={(e) => (e.stopPropagation(), onDone(x, !x.done))}>
                 {x.done ? (
                   "Rouvrir"
