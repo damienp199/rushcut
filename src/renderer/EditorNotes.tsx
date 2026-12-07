@@ -36,7 +36,7 @@ export function NoteBadge({ note, current, onOpen, className = "" }: { note: Sho
 }
 
 /**
- * Colonne Notes du montage, à droite du texte : les notes prises en revue. La note ouverte montre Fait (ou
+ * Notes du montage, en haut de la colonne Claude : les notes prises en revue. La note ouverte montre Fait (ou
  * Rouvrir) ; Claude la voit d'office quand on lui écrit.
  */
 export function EditorNotes({
@@ -52,7 +52,7 @@ export function EditorNotes({
 }) {
   const left = notes.filter((n) => !n.done).length;
   return (
-    <aside aria-label="Notes" className="flex w-[300px] shrink-0 flex-col gap-1 overflow-y-auto border-l border-line bg-bg p-3">
+    <section aria-label="Notes" className="flex max-h-[40%] shrink-0 flex-col gap-1 overflow-y-auto border-b border-line p-3">
       <div className="mb-1 flex items-center justify-between px-1">
         <span className="text-xs font-semibold tracking-wide text-muted uppercase">Notes</span>
         <span className="text-xs text-faint tabular-nums">
@@ -81,6 +81,6 @@ export function EditorNotes({
           )}
         </div>
       ))}
-    </aside>
+    </section>
   );
 }

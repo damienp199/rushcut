@@ -11,7 +11,7 @@ import type { View } from "../core/view";
 import { Cadrage, frontierCursors, resetFrontiers } from "./Cadrage";
 import { Document } from "./Document";
 import { EditorNotes, type ShownNote } from "./EditorNotes";
-import { ClaudeBar } from "./ClaudeBar";
+import { ClaudePanel } from "./ClaudePanel";
 import { CommandBar } from "./CommandBar";
 import { MiniCarte } from "./MiniCarte";
 import { ExportButton } from "./Panels";
@@ -33,8 +33,8 @@ interface Props {
 }
 
 /**
- * L'écran de montage. Exporter en haut à droite ; à gauche, l'aperçu ; au centre l'accroche et le texte, puis la forme d'onde (frontières des mots) ; tout en bas, la barre de commandes unique (lecture,
- * texte, son, Claude).
+ * L'écran de montage. Exporter en haut à droite ; à gauche, l'aperçu ; au centre l'accroche et le texte, puis la forme d'onde (frontières des mots) et la barre de commandes (lecture,
+ * texte, son) ; à droite, sur toute la hauteur, la colonne Claude (notes de revue, discussion).
  */
 export function Editor({ initial, nav, status, onReview }: Props) {
   const [project, setProject] = useState(initial);
@@ -322,7 +322,6 @@ export function Editor({ initial, nav, status, onReview }: Props) {
     if (next) openNote(next);
     else setCurrentNote(null);
   };
-  const notesWidth = notes.length > 0 ? 300 : 0;
 
 
   // Aperçu au plus grand dans la zone au-dessus de la forme d'onde (pleine largeur).
@@ -343,7 +342,7 @@ export function Editor({ initial, nav, status, onReview }: Props) {
   const TEXT_MIN = 420;
   const videoWidth = Math.max(
     160,
-    Math.min(((box.h - PAD) * out.width) / out.height, box.w * (wide ? 0.55 : 0.4) - PAD, box.w - TEXT_MIN - PAD - notesWidth),
+    Math.min(((box.h - PAD) * out.width) / out.height, box.w * (wide ? 0.55 : 0.4) - PAD, box.w - TEXT_MIN - PAD),
   );
 
   const total = outputDuration(segs);
@@ -383,97 +382,99 @@ export function Editor({ initial, nav, status, onReview }: Props) {
         </div>
       </header>
 
-      <div className="flex min-h-0 flex-1 flex-col">
-        <div ref={frame} className="flex min-h-0 flex-1">
-          {/* Aperçu : toujours à gauche ; la colonne s'élargit pour une vidéo en paysage. */}
-          <section aria-label="Vidéo" className="flex shrink-0 flex-col gap-3 border-r border-line bg-sunken p-4" style={{ width: videoWidth + PAD }}>
-            <div className="flex min-h-0 flex-1 items-start justify-center">
-              {src && (
-                <div style={{ width: videoWidth }}>
-                  <Preview ref={preview} project={project} segs={playSegs} src={src} montage={montageUrl} onTime={setTime} rate={rate} original={showDeleted} onPlaying={setPlaying} />
-                </div>
-              )}
+      <div className="flex min-h-0 flex-1">
+        <div className="flex min-w-0 flex-1 flex-col">
+          <div ref={frame} className="flex min-h-0 flex-1">
+            {/* Aperçu : toujours à gauche ; la colonne s'élargit pour une vidéo en paysage. */}
+            <section aria-label="Vidéo" className="flex shrink-0 flex-col gap-3 border-r border-line bg-sunken p-4" style={{ width: videoWidth + PAD }}>
+              <div className="flex min-h-0 flex-1 items-start justify-center">
+                {src && (
+                  <div style={{ width: videoWidth }}>
+                    <Preview ref={preview} project={project} segs={playSegs} src={src} montage={montageUrl} onTime={setTime} rate={rate} original={showDeleted} onPlaying={setPlaying} />
+                  </div>
+                )}
+              </div>
+            </section>
+            <div className="flex min-w-0 flex-1 flex-col">
+              <Document
+                project={project}
+                cuts={cuts}
+                time={time}
+                selected={selected}
+                showDeleted={showDeleted}
+                onSelectCut={selectCut}
+                sel={sel}
+                onSel={selectWords}
+                seek={(t) => preview.current?.seek(t)}
+                onEdit={() => setEditing(true)}
+                editing={editing}
+                onCorrect={(text) => {
+                  setEditing(false);
+                  if (text && sel) update((p) => (correctText(p, sel[0], sel[1], text), p));
+                }}
+                onRemoveBreak={(i) => update((p) => ((p.words[i]!.breakAfter = false), p))}
+                onHook={(hook) => update((p) => ({ ...p, hook }))}
+                notes={notes}
+                currentNote={currentNote}
+                onOpenNote={openNote}
+              />
             </div>
-          </section>
-          <div className="flex min-w-0 flex-1 flex-col">
-            <Document
-              project={project}
-              cuts={cuts}
-              time={time}
-              selected={selected}
-              showDeleted={showDeleted}
-              onSelectCut={selectCut}
-              sel={sel}
-              onSel={selectWords}
-              seek={(t) => preview.current?.seek(t)}
-              onEdit={() => setEditing(true)}
-              editing={editing}
-              onCorrect={(text) => {
-                setEditing(false);
-                if (text && sel) update((p) => (correctText(p, sel[0], sel[1], text), p));
-              }}
-              onRemoveBreak={(i) => update((p) => ((p.words[i]!.breakAfter = false), p))}
-              onHook={(hook) => update((p) => ({ ...p, hook }))}
-              notes={notes}
-              currentNote={currentNote}
-              onOpenNote={openNote}
-            />
           </div>
-          {notes.length > 0 && <EditorNotes notes={notes} current={currentNote} onOpen={openNote} onDone={doneNote} />}
+          <Cadrage
+            project={project}
+            target={bandTarget}
+            update={update}
+            time={time}
+            onSeek={(t) => preview.current?.seek(t)}
+            playing={() => preview.current?.playing() ?? false}
+            view={view}
+            onView={setView}
+            follow={follow}
+            map={<MiniCarte source={project.source} duration={project.duration} cuts={cuts} time={time} selected={selected} onSelect={selectCut} view={view} onView={(v) => ((follow.current = false), setView(v))} selection={selRange} notes={notes} currentNote={currentNote} onOpenNote={openNote} />}
+          />
+
+        <CommandBar
+          playing={playing}
+          onPlay={listen}
+          clock={
+            <>
+              <span>{fmt(toOutput(playSegs, time))}</span>
+              <span className="text-faint">/ {fmt(outputDuration(playSegs))}</span>
+              <span className="badge ml-1" title="Durée retirée">−{Math.round(removed)} s</span>
+              {(!montageUrl || assembling) && <span className="ml-1 h-2 w-2 animate-pulse rounded-full bg-faint" title="Assemblage de l'aperçu…" />}
+            </>
+          }
+          rate={rate}
+          onRate={setRate}
+          showDeleted={showDeleted}
+          onShowDeleted={setShowDeleted}
+          text={
+            <TextToolbar
+              project={project}
+              sel={sel}
+              cut={cut}
+              onRemove={remove}
+              onRestore={restore}
+              onHold={hold}
+              onToggleEmphasis={toggleEmphasis}
+              onToggleBreak={toggleBreak}
+              onEditing={setEditing}
+            />
+          }
+          canResetFrontiers={frontiers.length > 0}
+          onResetFrontiers={() => update((p) => resetFrontiers(p, frontiers))}
+        />
         </div>
-        <Cadrage
+        <ClaudePanel
           project={project}
-          target={bandTarget}
+          sel={sel}
           update={update}
-          time={time}
-          onSeek={(t) => preview.current?.seek(t)}
-          playing={() => preview.current?.playing() ?? false}
-          view={view}
-          onView={setView}
-          follow={follow}
-          map={<MiniCarte source={project.source} duration={project.duration} cuts={cuts} time={time} selected={selected} onSelect={selectCut} view={view} onView={(v) => ((follow.current = false), setView(v))} selection={selRange} notes={notes} currentNote={currentNote} onOpenNote={openNote} />}
+          note={notes.find((x) => x.id === currentNote)?.text ?? null}
+          avis={revue?.avis ?? null}
+          setAvis={(avis) => updateRevue((r) => ({ ...r, avis }))}
+          notes={notes.length > 0 && <EditorNotes notes={notes} current={currentNote} onOpen={openNote} onDone={doneNote} />}
         />
       </div>
-
-      <CommandBar
-        playing={playing}
-        onPlay={listen}
-        clock={
-          <>
-            <span>{fmt(toOutput(playSegs, time))}</span>
-            <span className="text-faint">/ {fmt(outputDuration(playSegs))}</span>
-            <span className="badge ml-1" title="Durée retirée">−{Math.round(removed)} s</span>
-            {(!montageUrl || assembling) && <span className="ml-1 h-2 w-2 animate-pulse rounded-full bg-faint" title="Assemblage de l'aperçu…" />}
-          </>
-        }
-        rate={rate}
-        onRate={setRate}
-        showDeleted={showDeleted}
-        onShowDeleted={setShowDeleted}
-        text={
-          <TextToolbar
-            project={project}
-            sel={sel}
-            cut={cut}
-            onRemove={remove}
-            onRestore={restore}
-            onHold={hold}
-            onToggleEmphasis={toggleEmphasis}
-            onToggleBreak={toggleBreak}
-            onEditing={setEditing}
-          />
-        }
-        canResetFrontiers={frontiers.length > 0}
-        onResetFrontiers={() => update((p) => resetFrontiers(p, frontiers))}
-        claude={<ClaudeBar
-            project={project}
-            sel={sel}
-            update={update}
-            note={notes.find((x) => x.id === currentNote)?.text ?? null}
-            avis={revue?.avis ?? null}
-            setAvis={(avis) => updateRevue((r) => ({ ...r, avis }))}
-          />}
-      />
     </div>
   );
 }

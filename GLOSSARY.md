@@ -145,7 +145,7 @@ _Avoid_ : prompt, règles (hors règles de montage)
 Vidéo dont l'export est plus récent que la dernière retouche du montage.
 
 **Barre de commandes** :
-La barre unique en bas de l'écran : lecture, texte, son, Claude.
+La barre unique en bas de l'écran : lecture, texte, son. Claude a sa colonne à droite.
 _Avoid_ : toolbar, barre d'outils
 
 **Bilan** :

@@ -16,8 +16,6 @@ interface Props {
   /** Frontières de la sélection modifiables à la main : on peut les remettre en automatique. */
   canResetFrontiers: boolean;
   onResetFrontiers(): void;
-  /** Claude, à droite. */
-  claude: ReactNode;
 }
 
 const Icon = ({ d, w = 1.75, size = 16 }: { d: string[]; w?: number; size?: number }) => (
@@ -62,7 +60,7 @@ const Sep = () => <span className="mx-2.5 h-[22px] w-px shrink-0 bg-line" />;
 
 /**
  * La barre de commandes, en bas de l'écran : tout ce qui agit, en groupes. Lecture (▶, temps, vitesse,
- * original) · texte (sur la sélection) · son (frontières) · Claude.
+ * original) · texte (sur la sélection) · son (frontières). Claude a sa colonne, à droite.
  */
 export function CommandBar(props: Props) {
   return (
@@ -98,7 +96,6 @@ export function CommandBar(props: Props) {
           <Icon d={FRONTIERS} />
         </button>
       </div>
-      <div className="ml-auto min-w-[220px] max-w-[380px] flex-1 pl-4">{props.claude}</div>
     </footer>
   );
 }
