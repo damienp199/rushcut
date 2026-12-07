@@ -6,7 +6,7 @@ App Electron de montage d'une vidéo face caméra : Claude monte, l'utilisateur 
 
 - `src/core/` : logique pure du montage, importée par l'interface, la composition vidéo et le moteur. Pas de Node ni d'Electron. Tests Vitest à côté (`*.test.ts`).
 - `src/engine/` : pipeline. `prepare.ts` (transcription, alignement, raccord, blancs) → `autoedit.ts` (passe Claude) → `render.ts` (rendu Remotion).
-- `instructions/` : tout ce qu'on dit à Claude, un fichier par usage (`montage.md` : la passe Claude ; `chat.md` : le chat), relu à chaque appel par `engine/instructions.ts`. Seul le contenu éditorial y vit ; le format de réponse reste dans le code qui le lit.
+- `instructions/` : tout ce qu'on dit à Claude, un fichier par usage (`montage.md` : la passe Claude ; `avis.md` : l'idée centrale et les coupes proposées, passe et chat ; `chat.md` : le chat), relu à chaque appel par `engine/instructions.ts`. Seul le contenu éditorial y vit ; le format de réponse reste dans le code qui le lit.
 - `src/main/` : process Electron. `src/renderer/` : l'interface, un seul écran. `src/video/Main.tsx` : la composition Remotion, partagée par l'aperçu et le rendu.
 
 ## Règles

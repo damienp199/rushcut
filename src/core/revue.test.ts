@@ -57,7 +57,7 @@ describe("notes de revue", () => {
   });
 
   it("absente ou abîmée, la revue est vide", () => {
-    expect(parseRevue(undefined)).toEqual({ notes: [], publication: null });
-    expect(parseRevue({ notes: "?" })).toEqual({ notes: [], publication: null });
+    expect(parseRevue(undefined)).toEqual({ notes: [], publication: null, avis: null });
+    expect(parseRevue({ notes: "?" })).toEqual({ notes: [], publication: null, avis: null });
   });
 });

@@ -5,6 +5,7 @@
 import type { RushcutApi } from "../main/api";
 import type { ProjectStatus } from "../engine/pipeline";
 import { parseProject, type Look, type Project } from "../core/project";
+import { toAvis } from "../core/avis";
 import type { Publication, Revue } from "../core/revue";
 import type { TaskKind } from "../engine/tasks";
 import { FPS } from "../core/style";
@@ -35,7 +36,7 @@ if (!("rushcut" in window)) {
         if (progression < 1) return { ...p, task: { ...p.task, progression } };
         clearInterval(timer);
         if (p.task.tache === "publication") {
-          const r = revues.get(source) ?? { notes: [], publication: null };
+          const r = revues.get(source) ?? { notes: [], publication: null, avis: null };
           revues.set(source, { ...r, publication: { ...samplePublication(p.hook), titles: ["Agis avant d'être prêt", p.hook, "Le doute grandit quand tu attends"] } });
           return { ...p, task: null };
         }
@@ -59,6 +60,11 @@ if (!("rushcut" in window)) {
         { id: "n3", at: 95, text: "Trop long, couper la répétition", done: false },
       ],
       publication: samplePublication(p.hook.trim()),
+      // Avis simulé : deux passages proposés, s'il y a assez de mots.
+      avis: toAvis(p, {
+        idee: "Agir avant d'être prêt, parce que le doute grandit quand on attend",
+        propositions: p.words.length > 90 ? [{ de: 40, a: 55, type: "digression", raison: "parle de son matériel, pas de la méthode" }, { de: 80, a: 88, type: "exemple", raison: "redit le premier exemple" }] : [],
+      }),
     });
     tick("/dev/nouvelle.mp4");
   });
@@ -79,7 +85,7 @@ if (!("rushcut" in window)) {
       emit();
       return source;
     },
-    loadRevue: async (source) => (await ready, structuredClone(revues.get(source) ?? { notes: [], publication: null })),
+    loadRevue: async (source) => (await ready, structuredClone(revues.get(source) ?? { notes: [], publication: null, avis: null })),
     saveRevue: async (source, revue) => void revues.set(source, structuredClone(revue)),
     publish: async (source) => {
       projects = projects.map((x) => (x.source === source ? { ...x, task: task("publication", 0) } : x));

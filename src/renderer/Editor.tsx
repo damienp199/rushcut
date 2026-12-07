@@ -305,13 +305,17 @@ export function Editor({ initial, nav, status, onReview }: Props) {
   const notesLeft = notes.filter((x) => !x.done).length;
   const [currentNote, setCurrentNote] = useState<string | null>(null);
   // Ouvrir une note : son passage devient la sélection (la boucle s'en déduit, ADR 0022), et on l'écoute.
+  // Un passage (note, proposition de Claude) devient la sélection, et on l'écoute.
+  const hear = (passage: [number, number] | null, at: number) => {
+    setSelected(null);
+    setSel(passage);
+    follow.current = true;
+    preview.current?.seek(passage ? project.words[passage[0]]!.start : at);
+    if (!preview.current?.playing()) preview.current?.toggle();
+  };
   const openNote = (x: ShownNote) => {
     setCurrentNote(x.id);
-    setSelected(null);
-    setSel(x.passage);
-    follow.current = true;
-    preview.current?.seek(x.passage ? project.words[x.passage[0]]!.start : x.at);
-    if (!preview.current?.playing()) preview.current?.toggle();
+    hear(x.passage, x.at);
     document.querySelector(`[data-note="${x.n}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" });
   };
   // Fait : cochée, puis la suivante qui reste s'ouvre.
@@ -465,7 +469,18 @@ export function Editor({ initial, nav, status, onReview }: Props) {
         }
         canResetFrontiers={frontiers.length > 0}
         onResetFrontiers={() => update((p) => resetFrontiers(p, frontiers))}
-        claude={<ClaudeBar project={project} sel={sel} update={update} note={notes.find((x) => x.id === currentNote)?.text ?? null} />}
+        claude={<ClaudeBar
+            project={project}
+            sel={sel}
+            update={update}
+            note={notes.find((x) => x.id === currentNote)?.text ?? null}
+            avis={revue?.avis ?? null}
+            setAvis={(avis) => updateRevue((r) => ({ ...r, avis }))}
+            select={(range) => {
+              hear(range, 0);
+              document.querySelector(`[data-word="${range[0]}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" });
+            }}
+          />}
       />
     </div>
   );

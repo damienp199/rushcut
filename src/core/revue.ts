@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { Avis } from "./avis";
 import type { Project } from "./project";
 import { fromOutput, segments } from "./timeline";
 
@@ -32,13 +33,15 @@ export type Publication = z.infer<typeof Publication>;
 export const Revue = z.object({
   notes: z.array(Note).default([]),
   publication: Publication.nullable().default(null),
+  /** Posé par la passe Claude, renouvelé dans le chat (ADR 0028). */
+  avis: Avis.nullable().default(null),
 });
 export type Revue = z.infer<typeof Revue>;
 
 /** Lit revue.json ; absent ou illisible, une revue vide. */
 export function parseRevue(raw: unknown): Revue {
   const r = Revue.safeParse(raw ?? {});
-  return r.success ? r.data : { notes: [], publication: null };
+  return r.success ? r.data : { notes: [], publication: null, avis: null };
 }
 
 /** Instant de l'export → temps de la vidéo brute, par les passages gardés du montage. */

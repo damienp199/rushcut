@@ -1,9 +1,10 @@
+import { avisText, toAvis, type Avis, type AvisResponse } from "../core/avis";
 import { applyOps, bricks, type Op } from "../core/operations";
 import type { Project } from "../core/project";
 import { outputDuration, segments } from "../core/timeline";
 import { instructions } from "../engine/instructions";
 import { run } from "../engine/run";
-import { projectDir } from "../engine/workspace";
+import { loadRevue, projectDir } from "../engine/workspace";
 
 export interface ChatTurn {
   role: "user" | "claude";
@@ -13,13 +14,19 @@ export interface ChatTurn {
 export interface ChatAnswer {
   reply: string;
   ops: Op[];
+  /** Nouvel avis (ADR 0028), qui remplace celui en cours ; absent = inchangé. */
+  avis?: Avis;
 }
 
 /**
- * Le rôle et les règles éditoriales viennent de instructions/chat.md ; ici, le montage, la sélection, la note de
- * revue ouverte (son texte ; vide = simple marque) et le format de réponse.
+ * Le rôle et les règles éditoriales viennent de instructions/chat.md et avis.md ; ici, le montage, la sélection, la
+ * note de revue ouverte (son texte ; vide = simple marque), l'avis en cours et le format de réponse.
  */
-const prompt = (rules: string, p: Project, sel: [number, number] | null, note: string | null, history: ChatTurn[], message: string) => `${rules}
+const prompt = (rules: string, avisRules: string, p: Project, avis: Avis | null, sel: [number, number] | null, note: string | null, history: ChatTurn[], message: string) => `${rules}
+
+<avis>
+${avisRules}
+</avis>
 
 Tu ne lis ni ne modifies aucun fichier : tu réponds avec des opérations que l'app applique elle-même (l'utilisateur peut les annuler).
 
@@ -28,9 +35,9 @@ Le montage, en briques. n:mot = mot gardé (n = son numéro) ; n:~~mot~~(type) =
 [blanc X s retiré|gardé] = blanc après le mot ; ⟦ … ⟧ = la sélection de l'utilisateur.
 ${bricks(p, sel)}
 
-Vidéo montée : ${Math.round(outputDuration(segments(p)))} s. Accroche : « ${p.hook} ».
+Format : ${p.profile === "short" ? "short (vertical)" : "vidéo longue (horizontale)"}. Vidéo montée : ${Math.round(outputDuration(segments(p)))} s. Accroche : « ${p.hook} ».
 ${sel ? `Sélection : mots ${sel[0]} à ${sel[1]}. Quand la demande dit « ça », « ce passage », « ici », c'est la sélection.` : "Aucune sélection : la demande porte sur toute la vidéo."}
-${note === null ? "" : `Note prise en revue sur ce passage (ouverte, la sélection est son passage) : ${note.trim() ? `« ${note.trim()} »` : "sans texte, quelque chose y cloche"}.\n`}
+${avis ? `${avisText(p, avis)}\n` : ""}${note === null ? "" : `Note prise en revue sur ce passage (ouverte, la sélection est son passage) : ${note.trim() ? `« ${note.trim()} »` : "sans texte, quelque chose y cloche"}.\n`}
 Opérations possibles (numéros de mots) :
 - {"op":"retirer","de":n,"a":n,"type":"faux-départ|tic|prise ratée|répétition|reformulation|transition|digression|exemple|superflu","raison":"courte"}
 - {"op":"remettre","de":n,"a":n}
@@ -43,7 +50,8 @@ Opérations possibles (numéros de mots) :
 
 ${history.length ? `Échange précédent :\n${history.slice(-8).map((t) => `${t.role === "user" ? "Utilisateur" : "Toi"} : ${t.text}`).join("\n")}\n` : ""}Demande : ${message}
 
-Réponds UNIQUEMENT avec un objet JSON : {"reponse": "une ou deux phrases en français sur ce que tu fais", "operations": [...]}`;
+Réponds UNIQUEMENT avec un objet JSON : {"reponse": "une ou deux phrases en français sur ce que tu fais", "operations": [...]}
+Pour un nouvel avis, ajoute "idee": "…" et "propositions": [{"de":n,"a":n,"type":"…","raison":"…"}] (rien dans operations) : l'app les affiche à l'utilisateur, ne les répète pas dans reponse.`;
 
 /** Demande en cours, que le bouton stop interrompt. */
 let pending: AbortController | null = null;
@@ -62,16 +70,19 @@ export async function askClaude(
 ): Promise<ChatAnswer> {
   const abort = new AbortController();
   pending = abort;
-  const { stdout } = await run("claude", ["-p", prompt(instructions(repoRoot, "chat"), project, sel, note, history, message), "--output-format", "json"], undefined, projectDir(project.source), abort.signal).finally(
+  const avis = loadRevue(project.source).avis;
+  const text = prompt(instructions(repoRoot, "chat"), instructions(repoRoot, "avis"), project, avis, sel, note, history, message);
+  const { stdout } = await run("claude", ["-p", text, "--output-format", "json"], undefined, projectDir(project.source), abort.signal).finally(
     () => pending === abort && (pending = null),
   );
   const answer = String((JSON.parse(stdout) as { result?: string }).result ?? "");
   try {
-    const json = JSON.parse(answer.slice(answer.indexOf("{"), answer.lastIndexOf("}") + 1)) as { reponse?: string; operations?: Op[] };
+    const json = JSON.parse(answer.slice(answer.indexOf("{"), answer.lastIndexOf("}") + 1)) as { reponse?: string; operations?: Op[] } & AvisResponse;
     const ops = Array.isArray(json.operations) ? json.operations : [];
     // Vérifie sur une copie : les opérations invalides sont signalées dans la réponse.
     const { errors } = applyOps(structuredClone(project), ops);
-    return { reply: [json.reponse ?? "", ...errors.map((e) => `(ignoré : ${e})`)].filter(Boolean).join(" "), ops };
+    const next = toAvis(project, json);
+    return { reply: [json.reponse ?? "", ...errors.map((e) => `(ignoré : ${e})`)].filter(Boolean).join(" "), ops, ...(next && { avis: next }) };
   } catch {
     return { reply: answer.trim(), ops: [] };
   }

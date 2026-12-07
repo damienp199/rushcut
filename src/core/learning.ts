@@ -15,7 +15,7 @@ import type { Project } from "./project";
  *   l'empreinte d'instructions/montage.md, qui change seule.
  * - frontieres : les frontières automatiques (engine/align.ts, core/raccord.ts, core/cuts.ts, core/bounds.ts).
  */
-export const VERSIONS = { montage: 1, frontieres: 1 } as const;
+export const VERSIONS = { montage: 2, frontieres: 1 } as const;
 
 /** Photo des décisions de la passe Claude, par mot. */
 export interface Reference {

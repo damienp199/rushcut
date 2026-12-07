@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { durationAfter, pending, retirer, type Avis } from "../core/avis";
 import { applyOps } from "../core/operations";
 import type { Project } from "../core/project";
+import { outputDuration, segments } from "../core/timeline";
 import type { ChatTurn } from "../main/claude";
 
 const api = window.rushcut;
@@ -11,7 +13,18 @@ interface Props {
   update(fn: (p: Project) => Project): void;
   /** Texte de la note de revue ouverte (vide = simple marque), null sinon : Claude la voit sans qu'on la recopie. */
   note: string | null;
+  /** Avis de Claude (ADR 0028) : idée centrale et passages qu'il propose de retirer. */
+  avis: Avis | null;
+  setAvis(avis: Avis): void;
+  /** Sélectionne un passage et l'écoute. */
+  select(range: [number, number]): void;
 }
+
+const quote = (p: Project, [a, b]: [number, number]) => {
+  const words = p.words.slice(a, b + 1).map((w) => w.text.trim()).filter(Boolean);
+  return words.length > 7 ? `${words.slice(0, 6).join(" ")}…` : words.join(" ");
+};
+const sameRange = (x: [number, number] | null, y: [number, number]) => !!x && x[0] === y[0] && x[1] === y[1];
 
 /**
  * Claude, dans la barre de commandes : un champ, et sa dernière réponse en bulle au-dessus ; les réponses
@@ -20,7 +33,7 @@ interface Props {
  * l'historique. Il voit le montage en briques et la sélection,
  * et répond par des opérations (core/operations.ts) que l'app applique comme un geste : annulables avec ⌘Z.
  */
-export function ClaudeBar({ project, sel, update, note }: Props) {
+export function ClaudeBar({ project, sel, update, note, avis, setAvis, select }: Props) {
   const [history, setHistory] = useState<ChatTurn[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
@@ -33,6 +46,20 @@ export function ClaudeBar({ project, sel, update, note }: Props) {
     setHistory([]);
     setShown(false);
   }, [project.source]);
+
+  // L'avis : ce qui reste à appliquer, la durée avant et après. Affiché d'office à l'ouverture de la vidéo.
+  const todo = useMemo(() => pending(project, avis), [project, avis]);
+  const now = useMemo(() => outputDuration(segments(project)), [project]);
+  const gains = useMemo(() => todo.map((t) => Math.max(1, Math.round(now - durationAfter(project, retirer([t]))))), [project, todo, now]);
+  // Appliquer : le passage sélectionné s'il est l'une des propositions, sinon toutes.
+  const target = useMemo(() => todo.filter((t) => sameRange(sel, t.range)), [todo, sel]);
+  const toApply = target.length ? target : todo;
+  const after = useMemo(() => durationAfter(project, retirer(toApply)), [project, toApply]);
+  const opened = useRef<string | null>(null);
+  useEffect(() => {
+    if (todo.length && opened.current !== project.source) (setShown(true), (opened.current = project.source));
+  }, [todo.length, project.source]);
+  const apply = () => update((p) => (applyOps(p, retirer(toApply)), p));
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end" });
   }, [history, full]);
@@ -68,9 +95,10 @@ export function ClaudeBar({ project, sel, update, note }: Props) {
     setHistory((h) => [...h, { role: "user", text }]);
     setBusy(true);
     try {
-      const { reply, ops } = await api.askClaude(project, text, sel, note, history);
+      const { reply, ops, avis: next } = await api.askClaude(project, text, sel, note, history);
       if (id !== request.current) return;
       if (ops.length) update((p) => (applyOps(p, ops), p));
+      if (next) setAvis(next);
       setHistory((h) => [...h, { role: "claude", text: reply || "C'est fait." }]);
     } catch (e) {
       if (id !== request.current) return;
@@ -93,7 +121,7 @@ export function ClaudeBar({ project, sel, update, note }: Props) {
 
   return (
     <div ref={root} className="relative">
-      {shown && (full || replies.length > 0) && (
+      {shown && (full || replies.length > 0 || todo.length > 0) && (
         <div className="group absolute right-0 bottom-[44px] z-30 w-[380px] cursor-pointer" onClick={() => setFull((v) => !v)}>
           {/* Au survol, une petite flèche dépasse du haut : l'historique (ou le replier). */}
           {(earlier || full) && (
@@ -106,6 +134,31 @@ export function ClaudeBar({ project, sel, update, note }: Props) {
                 <path d={full ? "m6 9 6 6 6-6" : "m18 15-6-6-6 6"} />
               </svg>
             </span>
+          )}
+          {todo.length > 0 && avis && (
+            <div className="mb-1.5 w-full cursor-default rounded-xl border border-line bg-raised px-3 py-2.5 leading-[1.45] shadow-[var(--popover-shadow)]" onClick={(e) => e.stopPropagation()}>
+              <div className="mb-1.5 font-medium text-ink">{avis.idee}</div>
+              {todo.map((t, k) => (
+                <button
+                  key={`${t.x.start}`}
+                  className={`flex w-full gap-2 rounded-md px-1.5 py-1 text-left hover:bg-bar ${sameRange(sel, t.range) ? "bg-bar" : ""}`}
+                  onClick={() => select(t.range)}
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="text-ink">« {quote(project, t.range)} »</span> <span className="text-muted">{t.x.raison}</span>
+                  </span>
+                  <span className="shrink-0 text-faint tabular-nums">−{gains[k]} s</span>
+                </button>
+              ))}
+              <div className="mt-2 flex items-center justify-end gap-2.5">
+                <span className="text-muted tabular-nums">
+                  {Math.round(now)} s → {Math.round(after)} s
+                </span>
+                <button className="btn btn-primary" title={target.length ? "Ce passage" : "Toutes les propositions"} onClick={apply}>
+                  Appliquer
+                </button>
+              </div>
+            </div>
           )}
           {full ? (
             <div className="flex max-h-[50vh] flex-col gap-2 overflow-y-auto rounded-xl border border-line bg-raised px-3 py-2.5 leading-[1.45] shadow-[var(--popover-shadow)]">

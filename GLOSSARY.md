@@ -65,6 +65,10 @@ Les deux seuls gestes sur un passage, quelle que soit son origine.
 **Passe Claude** :
 Montage automatique complet par Claude ; remplace ses décisions précédentes, jamais celles de l'utilisateur.
 
+**Avis** :
+L'idée centrale de la vidéo selon Claude, et les passages qu'il propose de retirer pour la servir ; rien n'est retiré avant « Appliquer ».
+_Avoid_ : suggestion
+
 **Coupe de forme / de fond** :
 Coupe de Claude : défaut de parole (forme) ou discours resserré (fond).
 
