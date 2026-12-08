@@ -5,6 +5,7 @@ Le client reçoit un prompt (README) à coller dans Claude Code : il choisit un 
 ## Considered Options
 
 - `.dmg` empaqueté : rejeté. Sans compte Apple (refusé), pas de notarisation (déblocage manuel à chaque version) ni de mise à jour automatique (elle exige une app signée), et ffmpeg, whisper.cpp et les modèles seraient à embarquer.
+- Lanceur AppleScript (`osacompile`) qui ouvre Electron : rejeté, le Dock affiche « Electron ». Le lanceur est une copie d'`Electron.app` renommée, qui charge le dépôt par le lien `Resources/app` ; une mise à jour d'Electron exige de relancer le script.
 - Héberger le modèle d'alignement fp16 (Hugging Face) : inutile, l'installation télécharge le fp32 public et le convertit sur place (`scripts/modele-fp16.py`).
 
 ## Consequences
