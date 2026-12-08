@@ -191,7 +191,7 @@ export function Document({ project, cuts, time, selected, showDeleted, onSelectC
                 className={`cursor-text rounded-[2px] ${cutCls} ${w.emphasis && !w.cut ? "font-bold text-success" : ""} ${w.recovered ? "italic text-recovered underline decoration-dotted" : ""} ${
                   !w.cut && marked(i) ? "underline decoration-accent decoration-dotted decoration-2 underline-offset-[5px]" : ""
                 } ${
-                  inSel ? "" : i === activeWord ? "bg-highlight" : "hover:bg-hover"
+                  i === activeWord ? "bg-highlight" : inSel ? "" : "hover:bg-hover"
                 }`}
               >
                 {label}
