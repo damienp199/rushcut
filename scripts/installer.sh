@@ -42,18 +42,19 @@ pnpm build
 echo "→ App"
 APP="${RUSHCUT_APP:-$HOME/Applications/Rushcut.app}"
 [ -e "$APP" ] && mv "$APP" "$HOME/.Trash/Rushcut-$(date +%s).app"
-mkdir -p "$HOME/Applications"
-osacompile -o "$APP" -e "do shell script \"cd \" & quoted form of \"$ROOT\" & \" && PATH=/opt/homebrew/bin:\$PATH ./node_modules/.bin/electron . >/dev/null 2>&1 &\""
+mkdir -p "$(dirname "$APP")"
+# Copie d'Electron renommée (le Dock affiche le nom du bundle), qui charge le projet par Resources/app.
+cp -Rc node_modules/electron/dist/Electron.app "$APP"
+ln -s "$ROOT" "$APP/Contents/Resources/app"
+for k in CFBundleName CFBundleDisplayName; do /usr/libexec/PlistBuddy -c "Set :$k Rushcut" "$APP/Contents/Info.plist"; done
+/usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier ch.rushcut.app" "$APP/Contents/Info.plist"
 ICONSET="$(mktemp -d)/icon.iconset"
 mkdir -p "$ICONSET"
 for n in 16 32 128 256 512; do
   sips -z $n $n assets/icon.png --out "$ICONSET/icon_${n}x${n}.png" >/dev/null
   sips -z $((n * 2)) $((n * 2)) assets/icon.png --out "$ICONSET/icon_${n}x${n}@2x.png" >/dev/null
 done
-iconutil -c icns -o "$APP/Contents/Resources/applet.icns" "$ICONSET"
-# L'icône d'osacompile (Assets.car) passe sinon avant applet.icns.
-[ -e "$APP/Contents/Resources/Assets.car" ] && mv "$APP/Contents/Resources/Assets.car" "$(dirname "$ICONSET")/"
-/usr/libexec/PlistBuddy -c "Delete :CFBundleIconName" "$APP/Contents/Info.plist" 2>/dev/null || true
-codesign --force -s - "$APP"
+iconutil -c icns -o "$APP/Contents/Resources/electron.icns" "$ICONSET"
+codesign --force --deep -s - "$APP"
 
 echo "Rushcut est installé : $APP"
