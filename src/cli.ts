@@ -12,7 +12,7 @@ import { audioFile, findSource, config, inboxVideos, listVideos, loadProject, lo
 import { exportProject, importAll, prepareProject, publishProject, status, validate } from "./engine/pipeline";
 import { cancelTask, readTask } from "./engine/tasks";
 import { journalFile, lastEntry, machine } from "./engine/journal";
-import { chromeCheck, crashReports, evicted, icloudState, sleepLog } from "./engine/diagnostic";
+import { chromeCheck, crashReports, evicted, evictedBrowserFiles, icloudState, sleepLog } from "./engine/diagnostic";
 import { bilan, VERSIONS } from "./core/learning";
 
 /**
@@ -81,6 +81,7 @@ if (command === "import") {
   const projects = arg ? [findSource(arg)] : listVideos().map((v) => v.source).filter((s) => readTask(s)?.erreur);
   const parts = [
     `## Machine\n${machine(repoRoot)}`,
+    `## Dossier de l'app\n${repoRoot} : ${icloudState(repoRoot)} ; fichiers du navigateur de rendu déchargés par iCloud : ${evictedBrowserFiles(repoRoot)}`,
     `## Dossier des projets\n${config().dossier} : ${icloudState(config().dossier)}`,
     `## Chrome (une image rendue)\n${await chromeCheck(repoRoot)}`,
     `## Plantages (7 jours)\n${crashReports()}`,

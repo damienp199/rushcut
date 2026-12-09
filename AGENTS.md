@@ -26,6 +26,7 @@ App Electron de montage d'une vidéo face caméra : Claude monte, l'utilisateur 
 ## Pièges
 
 - Le client installe et met à jour par `scripts/installer.sh` (ADR 0030) : tout nouvel outil, modèle ou étape de build y va.
+- Dossier de l'app synchronisé par iCloud avec « Optimiser le stockage » : iCloud décharge des fichiers de `node_modules/.remotion`, Chrome s'arrête au démarrage (« icudtl.dat not found in bundle ») et l'export échoue à 30 %. `installer.sh` télécharge Chrome et refuse les fichiers déchargés ; `diagnostic` les compte. Remède : déplacer le dossier hors de Documents et du Bureau.
 - pnpm 11 : une dépendance à script d'installation doit figurer dans `allowBuilds` (`pnpm-workspace.yaml`). Le shim pnpm d'`esbuild` ne s'exécute pas : passer par `scripts/build-main.mjs`.
 - Un bug chez un client : lire la sortie de `rushcut diagnostic` jointe à l'issue (journal de la tâche, ADR 0031). Un programme lancé passe par `engine/run.ts`, qui le note au journal ; toute demande à Claude par `askClaudeCode` (délai maximum).
 - Lancée depuis le Dock, l'app n'a pas le PATH du terminal : `engine/run.ts` ajoute Homebrew et `~/.local/bin`.

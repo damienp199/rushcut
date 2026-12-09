@@ -6,6 +6,12 @@ cd "$(dirname "$0")/.."
 ROOT="$PWD"
 
 [ "$(uname -m)" = arm64 ] || { echo "Rushcut demande un Mac Apple Silicon." >&2; exit 1; }
+# iCloud peut décharger des fichiers de l'app (« Optimiser le stockage ») : Chrome du rendu ne démarre plus.
+case "$ROOT" in
+  "$HOME/Library/Mobile Documents"*) ICLOUD=1 ;;
+  "$HOME/Documents"* | "$HOME/Desktop"*) [ -d "$HOME/Library/Mobile Documents/com~apple~CloudDocs/Documents" ] && ICLOUD=1 ;;
+esac
+[ -n "${ICLOUD:-}" ] && echo "⚠ Rushcut est dans un dossier synchronisé par iCloud ($ROOT). Si l'export échoue, déplacer le dossier hors de Documents et du Bureau (par ex. ~/Rushcut), puis relancer ce script." >&2
 if ! command -v brew >/dev/null; then
   for b in /opt/homebrew/bin/brew /usr/local/bin/brew; do [ -x "$b" ] && eval "$("$b" shellenv)"; done
 fi
@@ -39,6 +45,14 @@ fi
 echo "→ Compilation"
 pnpm build
 
+echo "→ Navigateur de rendu"
+pnpm exec remotion browser ensure
+# Un fichier déchargé par iCloud (« dataless ») paraît présent mais Chrome ne peut pas le lire (« icudtl.dat not found »).
+if ls -lOR node_modules/.remotion 2>/dev/null | grep -q dataless; then
+  echo "Des fichiers du navigateur de rendu sont déchargés par iCloud : déplacer le dossier Rushcut hors de Documents et du Bureau (par ex. ~/Rushcut), supprimer node_modules/.remotion, puis relancer ce script." >&2
+  exit 1
+fi
+
 echo "→ App"
 APP="${RUSHCUT_APP:-$HOME/Applications/Rushcut.app}"
 [ -e "$APP" ] && mv "$APP" "$HOME/.Trash/Rushcut-$(date +%s).app"
@@ -55,6 +69,8 @@ for n in 16 32 128 256 512; do
   sips -z $((n * 2)) $((n * 2)) assets/icon.png --out "$ICONSET/icon_${n}x${n}@2x.png" >/dev/null
 done
 iconutil -c icns -o "$APP/Contents/Resources/electron.icns" "$ICONSET"
+# Les attributs étendus (Finder, iCloud) font refuser la signature (« resource fork… detritus not allowed »).
+xattr -cr "$APP"
 codesign --force --deep -s - "$APP"
 
 echo "Rushcut est installé : $APP"

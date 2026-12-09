@@ -72,6 +72,17 @@ export function icloudState(dossier: string): string {
   return "hors iCloud";
 }
 
+/** Fichiers du navigateur de rendu déchargés par iCloud : Chrome s'arrête au démarrage (« icudtl.dat not found in bundle »). */
+export function evictedBrowserFiles(repoRoot: string): number {
+  try {
+    return execFileSync("ls", ["-lOR", join(repoRoot, "node_modules", ".remotion")], { encoding: "utf8", maxBuffer: 50_000_000 })
+      .split("\n")
+      .filter((l) => l.includes("dataless")).length;
+  } catch {
+    return 0;
+  }
+}
+
 /** Fichier déchargé par iCloud (« dataless ») : sa lecture attend le téléchargement. */
 export function evicted(file: string): boolean {
   try {
