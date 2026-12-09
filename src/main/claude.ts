@@ -3,7 +3,7 @@ import { applyOps, bricks, type Op } from "../core/operations";
 import type { Project } from "../core/project";
 import { outputDuration, segments } from "../core/timeline";
 import { instructions } from "../engine/instructions";
-import { run } from "../engine/run";
+import { askClaudeCode } from "../engine/run";
 import { loadRevue, projectDir } from "../engine/workspace";
 
 export interface ChatTurn {
@@ -72,10 +72,7 @@ export async function askClaude(
   pending = abort;
   const avis = loadRevue(project.source).avis;
   const text = prompt(instructions(repoRoot, "chat"), instructions(repoRoot, "avis"), project, avis, sel, note, history, message);
-  const { stdout } = await run("claude", ["-p", text, "--output-format", "json"], undefined, projectDir(project.source), abort.signal).finally(
-    () => pending === abort && (pending = null),
-  );
-  const answer = String((JSON.parse(stdout) as { result?: string }).result ?? "");
+  const answer = await askClaudeCode(text, projectDir(project.source), abort.signal).finally(() => pending === abort && (pending = null));
   try {
     const json = JSON.parse(answer.slice(answer.indexOf("{"), answer.lastIndexOf("}") + 1)) as { reponse?: string; operations?: Op[] } & AvisResponse;
     const ops = Array.isArray(json.operations) ? json.operations : [];

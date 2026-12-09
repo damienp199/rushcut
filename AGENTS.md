@@ -21,12 +21,13 @@ App Electron de montage d'une vidéo face caméra : Claude monte, l'utilisateur 
 ## Outils
 
 - `pnpm dev:ui` : l'interface seule dans un navigateur (http://localhost:5199), simulée par `renderer/devApi.ts` à partir de `dev-public/` (hors git : `dev-fixture.json` = un projet.json, `montage.mp4` = une vidéo).
-- `pnpm -s rushcut <commande>` (`src/cli.ts`, skill `.claude/skills/rushcut`) : tout le pipeline sans l'app (import, prepare, auto, export, valider, cancel, status, bilan, reglages). `bilan [--exemples]` : ce que l'utilisateur a corrigé, par version ; sert à régler le raccord et la passe Claude.
+- `pnpm -s rushcut <commande>` (`src/cli.ts`, skill `.claude/skills/rushcut`) : tout le pipeline sans l'app (import, prepare, auto, export, valider, cancel, status, bilan, diagnostic, reglages). `bilan [--exemples]` : ce que l'utilisateur a corrigé, par version ; sert à régler le raccord et la passe Claude.
 
 ## Pièges
 
 - Le client installe et met à jour par `scripts/installer.sh` (ADR 0030) : tout nouvel outil, modèle ou étape de build y va.
 - pnpm 11 : une dépendance à script d'installation doit figurer dans `allowBuilds` (`pnpm-workspace.yaml`). Le shim pnpm d'`esbuild` ne s'exécute pas : passer par `scripts/build-main.mjs`.
+- Un bug chez un client : lire la sortie de `rushcut diagnostic` jointe à l'issue (journal de la tâche, ADR 0031). Un programme lancé passe par `engine/run.ts`, qui le note au journal ; toute demande à Claude par `askClaudeCode` (délai maximum).
 - Lancée depuis le Dock, l'app n'a pas le PATH du terminal : `engine/run.ts` ajoute Homebrew et `~/.local/bin`.
 - La vidéo est servie à Remotion par `engine/media-server.ts` (http local, limité au dossier de travail) ; la CSP de `renderer/index.html` doit garder `data:` en `media-src`.
 

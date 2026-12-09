@@ -10,7 +10,9 @@ import { refineWordBoundaries } from "./core/cuts";
 import { Look, LOOKS } from "./core/project";
 import { audioFile, findSource, config, inboxVideos, listVideos, loadProject, loadReference, publicationFile, saveProject, setConfig, workDir } from "./engine/workspace";
 import { exportProject, importAll, prepareProject, publishProject, status, validate } from "./engine/pipeline";
-import { cancelTask } from "./engine/tasks";
+import { cancelTask, readTask } from "./engine/tasks";
+import { journalFile, lastEntry, machine } from "./engine/journal";
+import { chromeCheck, crashReports, evicted, icloudState, sleepLog } from "./engine/diagnostic";
 import { bilan, VERSIONS } from "./core/learning";
 
 /**
@@ -24,6 +26,7 @@ import { bilan, VERSIONS } from "./core/learning";
  *   cancel <projet>        annule la tâche en cours (le _final précédent reste intact)
  *   status [--json]        état de chaque projet
  *   bilan [--exemples]     ce que l'utilisateur a corrigé, par version (calibrage)
+ *   diagnostic [<projet>]  la machine, et la dernière tâche du projet (sinon : des projets en échec), pour une issue
  *   reglages [--dossier <chemin>] [--inbox <chemin>] [--look <look>]
  */
 const repoRoot = join(import.meta.dirname, "..");
@@ -72,6 +75,25 @@ if (command === "import") {
   console.log(`→ ${publicationFile(src)}`);
 } else if (command === "valider" || command === "reprendre") {
   console.log(`→ ${validate(source(), command === "valider")}`);
+} else if (command === "diagnostic") {
+  // Pour signaler un problème (ADR 0031) : la machine, puis la dernière tâche, tronquée pour tenir dans une issue.
+  const MAX = 30_000;
+  const projects = arg ? [findSource(arg)] : listVideos().map((v) => v.source).filter((s) => readTask(s)?.erreur);
+  const parts = [
+    `## Machine\n${machine(repoRoot)}`,
+    `## Dossier des projets\n${config().dossier} : ${icloudState(config().dossier)}`,
+    `## Chrome (une image rendue)\n${await chromeCheck(repoRoot)}`,
+    `## Plantages (7 jours)\n${crashReports()}`,
+    `## Veille (2 jours)\n${sleepLog()}`,
+  ];
+  for (const src of projects) {
+    const t = readTask(src);
+    const entry = lastEntry(src) ?? "(pas de journal : aucune tâche lancée depuis cette version)";
+    const state = t ? `${t.tache} ${t.erreur ? `en échec : ${t.erreur}` : `en cours, ${Math.round(t.progression * 100)} % (${t.etape})`}` : "aucune tâche";
+    parts.push(`## ${src}\nTâche : ${state}${evicted(src) ? "\nVidéo déchargée par iCloud" : ""}\nJournal complet : ${journalFile(src)}\n\n${entry.length > MAX ? `[…début omis]\n${entry.slice(-MAX)}` : entry}`);
+  }
+  if (!arg && projects.length === 0) parts.push("Aucun projet en échec.");
+  console.log(parts.join("\n\n"));
 } else if (command === "cancel") {
   console.log(cancelTask(source()) ? "Annulé" : "Aucune tâche");
 } else if (command === "bilan") {

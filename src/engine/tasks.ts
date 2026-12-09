@@ -1,5 +1,7 @@
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { spawn } from "node:child_process";
+import { journalFile, note, withJournal } from "./journal";
 import { killChildren } from "./run";
 import { projectDir, workspaceDir } from "./workspace";
 
@@ -46,8 +48,16 @@ export const running = (t: Task | null): t is Task => !!t && !t.erreur;
 
 export class Busy extends Error {}
 
-/** Lance une tâche sur un projet ; refuse si une autre y tourne déjà. progress(ratio, étape) met l'état à jour. */
-export async function runTask<T>(source: string, tache: TaskKind, fn: (progress: (ratio: number, etape?: string) => void) => Promise<T>): Promise<T> {
+/**
+ * Lance une tâche sur un projet ; refuse si une autre y tourne déjà. progress(ratio, étape) met l'état à jour.
+ * La tâche est notée au journal du projet (ADR 0031), avec chaque étape ; repoRoot y ajoute les versions de l'app.
+ */
+export async function runTask<T>(
+  source: string,
+  tache: TaskKind,
+  fn: (progress: (ratio: number, etape?: string) => void) => Promise<T>,
+  repoRoot?: string,
+): Promise<T> {
   if (running(readTask(source))) throw new Busy(`Déjà en cours : ${readTask(source)!.tache}`);
   const task: Task = { tache, progression: 0, etape: "", pid: process.pid, debut: new Date().toISOString() };
   let last = 0;
@@ -58,8 +68,17 @@ export async function runTask<T>(source: string, tache: TaskKind, fn: (progress:
     writeFileSync(taskFile(source), JSON.stringify(task, null, 2));
   };
   write(true);
+  // Pas de mise en veille tant que la tâche tourne (une préparation dure des minutes, un MacBook s'endort).
+  const awake = process.platform === "darwin" ? spawn("caffeinate", ["-is", "-w", String(process.pid)], { stdio: "ignore" }) : null;
+  awake?.on("error", () => {});
+  awake?.unref();
   // Annulation (cancelTask, ou Ctrl+C) : on arrête les programmes lancés, et le projet revient à son état d'avant.
   const stop = () => {
+    try {
+      appendFileSync(journalFile(source), `[${new Date().toISOString()}] Annulé\n`);
+    } catch {
+      // Sans journal, l'annulation se fait quand même.
+    }
     killChildren();
     rmSync(taskFile(source), { force: true });
     process.exit(130);
@@ -67,12 +86,15 @@ export async function runTask<T>(source: string, tache: TaskKind, fn: (progress:
   process.once("SIGTERM", stop);
   process.once("SIGINT", stop);
   try {
-    const result = await fn((ratio, etape) => {
-      task.progression = Math.max(task.progression, Math.min(1, ratio));
-      const changed = etape !== undefined && etape !== task.etape;
-      if (etape !== undefined) task.etape = etape;
-      write(changed);
-    });
+    const result = await withJournal(source, tache, repoRoot, () =>
+      fn((ratio, etape) => {
+        task.progression = Math.max(task.progression, Math.min(1, ratio));
+        const changed = etape !== undefined && etape !== task.etape;
+        if (etape !== undefined) task.etape = etape;
+        if (changed) note(`Étape : ${etape} (${Math.round(task.progression * 100)} %)`);
+        write(changed);
+      }),
+    );
     rmSync(taskFile(source), { force: true });
     return result;
   } catch (e) {
@@ -80,6 +102,7 @@ export async function runTask<T>(source: string, tache: TaskKind, fn: (progress:
     write(true);
     throw e;
   } finally {
+    awake?.kill();
     process.off("SIGTERM", stop);
     process.off("SIGINT", stop);
   }

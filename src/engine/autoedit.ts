@@ -6,7 +6,7 @@ import { VERSIONS } from "../core/learning";
 import type { Project } from "../core/project";
 import { outputDuration, segments } from "../core/timeline";
 import { instructions } from "./instructions";
-import { run } from "./run";
+import { askClaudeCode } from "./run";
 import { loadRevue, projectDir, saveProject, saveReference, saveRevue } from "./workspace";
 
 export type AutoEditResult = EditStats;
@@ -67,8 +67,7 @@ export async function autoEdit(p: Project, repoRoot: string): Promise<AutoEditRe
     parts.push(w.recovered ? (w.text.trim() ? `${i}:~${w.text.trim()}` : `${i}:≈(${(w.end - w.start).toFixed(1)}s)`) : `${i}:${w.text.trim()}`);
   });
 
-  const { stdout } = await run("claude", ["-p", prompt(p, parts.join(" "), rules, instructions(repoRoot, "avis")), "--output-format", "json"], undefined, projectDir(p.source));
-  const answer = String((JSON.parse(stdout) as { result?: string }).result ?? "");
+  const answer = await askClaudeCode(prompt(p, parts.join(" "), rules, instructions(repoRoot, "avis")), projectDir(p.source));
   const response = JSON.parse(answer.slice(answer.indexOf("{"), answer.lastIndexOf("}") + 1)) as EditResponse & AvisResponse;
   const stats = applyEdit(p, response);
   saveProject(p);

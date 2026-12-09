@@ -6,7 +6,10 @@ import { durationInFrames, Main, type MainProps } from "./Main";
 /** Point d'entrée du rendu Remotion (CLI). Les props (projet + URL de la vidéo) sont passées par --props. */
 function Root() {
   return (
-    <Composition
+    <>
+      {/* `rushcut diagnostic` en rend une image : Chrome ouvre-t-il un onglet sur ce Mac (ADR 0031) ? */}
+      <Composition id="Diagnostic" component={() => <div style={{ background: "#e33", width: "100%", height: "100%" }} />} fps={FPS} width={64} height={64} durationInFrames={1} />
+      <Composition
       id="Main"
       component={Main}
       fps={FPS}
@@ -19,7 +22,8 @@ function Root() {
         const { width, height } = outputSize(project);
         return { durationInFrames: durationInFrames(project), width, height, props: { ...props, project } };
       }}
-    />
+      />
+    </>
   );
 }
 

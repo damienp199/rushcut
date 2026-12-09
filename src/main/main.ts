@@ -101,6 +101,9 @@ function sendStatus() {
   win?.webContents.send("status", now);
 }
 
+// Une tâche morte (plantage, processus tué) n'écrit plus rien : sans ce contrôle, sa barre resterait figée.
+setInterval(() => last.some((p) => p.task && !p.task.erreur) && sendStatus(), 5000);
+
 const media = startMediaServer();
 ipcMain.handle("media-url", async (_e, path: string) => (await media).url(path));
 ipcMain.handle("status", () => (last = status()));

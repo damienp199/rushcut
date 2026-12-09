@@ -2,6 +2,7 @@ import { existsSync, statSync } from "node:fs";
 import { clearDone, clearNotes, exportPassages } from "../core/revue";
 import { outputSize } from "../core/style";
 import { autoEdit } from "./autoedit";
+import { note } from "./journal";
 import { modelPath, vadModelPath } from "./config";
 import { prepare } from "./prepare";
 import { generatePublication } from "./publication";
@@ -37,8 +38,8 @@ export async function prepareProject(source: string, repoRoot: string): Promise<
     });
     progress(0.7, "Montage par Claude");
     // Sans Claude, le montage reste utilisable (sous-titres par la règle des N mots).
-    await autoEdit(p, repoRoot).catch((e) => console.error("Passe Claude échouée :", e));
-  });
+    await autoEdit(p, repoRoot).catch((e) => note(`Passe Claude échouée, montage par défaut : ${e instanceof Error ? e.message : e}`));
+  }, repoRoot);
 }
 
 /**
@@ -52,13 +53,13 @@ export async function exportProject(source: string, repoRoot: string): Promise<R
     const p = loadProject(source);
     const publication = loadRevue(source).publication
       ? Promise.resolve(null)
-      : generatePublication(p, repoRoot).catch((e) => (console.error("Publication échouée :", e), null));
+      : generatePublication(p, repoRoot).catch((e) => (note(`Publication échouée : ${e instanceof Error ? e.message : e}`), null));
     const out = await render(p, repoRoot, (r) => progress(r, "Rendu"));
     const generated = await publication;
     const revue = loadRevue(source);
     saveRevue(source, { ...clearDone(revue.publication || !generated ? revue : { ...revue, publication: generated }), exporte: exportPassages(p) });
     return out;
-  });
+  }, repoRoot);
 }
 
 /**
@@ -71,7 +72,7 @@ export async function publishProject(source: string, repoRoot: string): Promise<
       progress(0.1, "Publication par Claude");
       const publication = await generatePublication(loadProject(source), repoRoot);
       saveRevue(source, { ...loadRevue(source), publication });
-    });
+    }, repoRoot);
   } catch (e) {
     if (!(e instanceof Busy)) cancelTask(source);
     throw e;

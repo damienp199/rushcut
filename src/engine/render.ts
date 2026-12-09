@@ -36,12 +36,18 @@ export async function render(p: Project, repoRoot: string, onProgress?: (ratio: 
     const raw = join(dir, "rendu-brut.mp4");
     await run(
       "pnpm",
-      ["exec", "remotion", "render", "src/video/index.tsx", "Main", raw, `--props=${props}`, "--log=info", "--crf=20", "--muted"],
-      (chunk) => {
-        const m = [...chunk.matchAll(/(\d+)\/(\d+)/g)].pop();
-        if (m && onProgress) onProgress(0.3 + Math.min(0.6, (Number(m[1]) / Number(m[2])) * 0.6));
+      // verbose : le journal garde ce que Chrome a dit avant de tomber (ADR 0031).
+      ["exec", "remotion", "render", "src/video/index.tsx", "Main", raw, `--props=${props}`, "--log=verbose", "--crf=20", "--muted"],
+      {
+        cwd: repoRoot,
+        onStdout: (chunk) => {
+          // Seules les lignes de progression : le mode verbose écrit d'autres « n/m ».
+          const m = [...chunk.matchAll(/Render(?:ing|ed)[^\n]*?(\d+)\/(\d+)/g)].pop();
+          if (m && onProgress) onProgress(0.3 + Math.min(0.6, (Number(m[1]) / Number(m[2])) * 0.6));
+        },
+        // Le détail image par image (plusieurs Mo) noierait le reste.
+        noise: /^\s*(\[compositor\]|\[Tab \d+, (delay|continue)Render\(\)\]|Render(ed|ing) |Encoded \d|Frame \d)/,
       },
-      repoRoot,
     );
     await run("ffmpeg", [
       "-v", "error", "-y",

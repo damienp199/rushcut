@@ -2,7 +2,7 @@ import { parsePublication } from "../core/publication";
 import type { Project } from "../core/project";
 import type { Publication } from "../core/revue";
 import { instructions } from "./instructions";
-import { run } from "./run";
+import { askClaudeCode } from "./run";
 import { projectDir } from "./workspace";
 
 /** Les règles éditoriales vivent dans instructions/publication.md ; ici, le texte monté et le format de réponse. */
@@ -33,6 +33,5 @@ Réponds UNIQUEMENT avec un objet JSON, sans texte autour :
 
 /** Titres, description et tags préparés par Claude d'après le texte gardé du montage. */
 export async function generatePublication(p: Project, repoRoot: string): Promise<Publication> {
-  const { stdout } = await run("claude", ["-p", prompt(p, instructions(repoRoot, "publication")), "--output-format", "json"], undefined, projectDir(p.source));
-  return parsePublication(String((JSON.parse(stdout) as { result?: string }).result ?? ""));
+  return parsePublication(await askClaudeCode(prompt(p, instructions(repoRoot, "publication")), projectDir(p.source)));
 }
