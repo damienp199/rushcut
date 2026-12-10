@@ -72,8 +72,9 @@ async function assemble(p: Project, finish?: Finish): Promise<Montage> {
   });
   const xf = air.map((a) => (a ? XF_AIR : 0));
 
+  const hdr = await isHdr(media);
   const graph = [
-    `[0:v]${await toSdr(media)}fps=${FPS},split=${n}${parts.map((_, i) => `[v${i}]`).join("")}`,
+    `[0:v]${hdr ? `${SDR},` : ""}fps=${FPS},split=${n}${parts.map((_, i) => `[v${i}]`).join("")}`,
     `[0:a]asplit=${n}${parts.map((_, i) => `[a${i}]`).join("")}`,
   ];
   let lead = 0;
@@ -125,6 +126,7 @@ async function assemble(p: Project, finish?: Finish): Promise<Montage> {
       : ["-c:v", "libx264", "-preset", "veryfast", "-crf", "16"];
   await run("ffmpeg", [
     "-v", "error", "-y",
+    ...(hdr ? HW_DECODE : []),
     "-i", media,
     ...(bed ? ["-i", bed] : []),
     "-/filter_complex", graphFile,
@@ -184,13 +186,16 @@ async function buildRoomTone(p: Project, media: string, dir: string, duration: n
 
 /**
  * Source HDR (iPhone : HLG ; ou PQ) : ramenée en SDR bt709 avant tout le reste. Sans cela, le rendu Remotion
- * lit le montage marqué HDR comme une image noire, sans erreur (issue #1). Vide pour une source SDR.
+ * lit le montage marqué HDR comme une image noire, sans erreur (issue #1). Conversion d'Apple (VideoToolbox) :
+ * la même image que Photos ou QuickTime en SDR, et elle ne demande pas zscale, absent du ffmpeg de Homebrew.
  */
-async function toSdr(file: string): Promise<string> {
+async function isHdr(file: string): Promise<boolean> {
+  if (process.platform !== "darwin") return false;
   const { stdout } = await run("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=color_transfer", "-of", "csv=p=0", file]);
-  if (!/arib-std-b67|smpte2084/.test(stdout)) return "";
-  return "zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p,";
+  return /arib-std-b67|smpte2084/.test(stdout);
 }
+const HW_DECODE = ["-hwaccel", "videotoolbox", "-hwaccel_output_format", "videotoolbox_vld"];
+const SDR = "scale_vt=color_matrix=bt709:color_primaries=bt709:color_transfer=bt709,hwdownload,format=p010le,format=yuv420p";
 
 /** Vrai si le fichier contient une piste vidéo lisible. */
 async function readable(file: string): Promise<boolean> {
