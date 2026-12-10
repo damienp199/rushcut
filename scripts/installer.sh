@@ -27,6 +27,9 @@ brew install node pnpm ffmpeg whisper-cpp uv
 
 echo "→ Dépendances"
 pnpm install --frozen-lockfile
+# Electron repris du cache de pnpm : son script d'installation (téléchargement de dist/) peut ne pas avoir tourné.
+[ -d node_modules/electron/dist/Electron.app ] && [ -s node_modules/electron/path.txt ] || node node_modules/electron/install.js
+[ -d node_modules/electron/dist/Electron.app ] || { echo "Electron n'a pas pu être téléchargé." >&2; exit 1; }
 
 echo "→ Modèles"
 mkdir -p models
@@ -55,8 +58,11 @@ fi
 
 echo "→ App"
 APP="${RUSHCUT_APP:-$HOME/Applications/Rushcut.app}"
-[ -e "$APP" ] && mv "$APP" "$HOME/.Trash/Rushcut-$(date +%s).app"
-mkdir -p "$(dirname "$APP")"
+# Construite à côté : l'ancienne app ne part à la Corbeille qu'une fois la nouvelle prête.
+FINAL="$APP"
+APP="$(dirname "$FINAL")/.Rushcut-nouvelle.app"
+mkdir -p "$(dirname "$FINAL")"
+[ -e "$APP" ] && mv "$APP" "$HOME/.Trash/Rushcut-inachevee-$(date +%s).app"
 # Copie d'Electron renommée (le Dock affiche le nom du bundle), qui charge le projet par Resources/app.
 cp -Rc node_modules/electron/dist/Electron.app "$APP"
 ln -s "$ROOT" "$APP/Contents/Resources/app"
@@ -72,5 +78,7 @@ iconutil -c icns -o "$APP/Contents/Resources/electron.icns" "$ICONSET"
 # Les attributs étendus (Finder, iCloud) font refuser la signature (« resource fork… detritus not allowed »).
 xattr -cr "$APP"
 codesign --force --deep -s - "$APP"
+[ -e "$FINAL" ] && mv "$FINAL" "$HOME/.Trash/Rushcut-$(date +%s).app"
+mv "$APP" "$FINAL"
 
-echo "Rushcut est installé : $APP"
+echo "Rushcut est installé : $FINAL"
