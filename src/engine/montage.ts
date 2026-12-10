@@ -73,7 +73,7 @@ async function assemble(p: Project, finish?: Finish): Promise<Montage> {
   const xf = air.map((a) => (a ? XF_AIR : 0));
 
   const graph = [
-    `[0:v]fps=${FPS},split=${n}${parts.map((_, i) => `[v${i}]`).join("")}`,
+    `[0:v]${await toSdr(media)}fps=${FPS},split=${n}${parts.map((_, i) => `[v${i}]`).join("")}`,
     `[0:a]asplit=${n}${parts.map((_, i) => `[a${i}]`).join("")}`,
   ];
   let lead = 0;
@@ -130,6 +130,7 @@ async function assemble(p: Project, finish?: Finish): Promise<Montage> {
     "-/filter_complex", graphFile,
     "-map", "[vout]", "-map", "[aout]",
     ...encoder, "-pix_fmt", "yuv420p", "-g", String(FPS / 2),
+    "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
     "-c:a", "aac", "-b:a", "192k",
     "-shortest", "-movflags", "+faststart",
     "-f", "mp4", tmp,
@@ -179,6 +180,16 @@ async function buildRoomTone(p: Project, media: string, dir: string, duration: n
   writeFileSync(graphFile, graph.join(";\n"));
   await run("ffmpeg", ["-v", "error", "-y", "-i", media, "-/filter_complex", graphFile, "-map", "[bed]", "-ac", "1", out]);
   return out;
+}
+
+/**
+ * Source HDR (iPhone : HLG ; ou PQ) : ramenée en SDR bt709 avant tout le reste. Sans cela, le rendu Remotion
+ * lit le montage marqué HDR comme une image noire, sans erreur (issue #1). Vide pour une source SDR.
+ */
+async function toSdr(file: string): Promise<string> {
+  const { stdout } = await run("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=color_transfer", "-of", "csv=p=0", file]);
+  if (!/arib-std-b67|smpte2084/.test(stdout)) return "";
+  return "zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p,";
 }
 
 /** Vrai si le fichier contient une piste vidéo lisible. */
